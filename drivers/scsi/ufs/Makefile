@@ -9,7 +9,12 @@ obj-$(CONFIG_UFSFEATURE) += ufsfeature.o
 obj-$(CONFIG_UFSHPB) += ufshpb.o
 obj-$(CONFIG_SCSI_UFSHCD_PCI) += ufshcd-pci.o
 obj-$(CONFIG_SCSI_UFSHCD_PLATFORM) += ufshcd-pltfrm.o
-obj-$(CONFIG_SCSI_UFS_EXYNOS) += ufs-exynos.o ufs-exynos-dbg.o ufs-cal-9830.o
+obj-$(CONFIG_SCSI_UFS_EXYNOS) += ufs-exynos.o ufs-exynos-dbg.o
+ifeq ($(CONFIG_SOC_EXYNOS9610),y)
+obj-$(CONFIG_SCSI_UFS_EXYNOS) += ufs-cal-9610.o
+else
+obj-$(CONFIG_SCSI_UFS_EXYNOS) += ufs-cal-9830.o
+endif
 obj-$(CONFIG_SCSI_UFS_HISI) += ufs-hisi.o
 ufshcd-core-$(CONFIG_SCSI_UFS_CRYPTO) += ufshcd-crypto.o
 obj-$(CONFIG_SCSI_UFS_EXYNOS) += ufs-perf.o

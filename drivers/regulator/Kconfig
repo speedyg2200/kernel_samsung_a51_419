@@ -782,6 +782,12 @@ config DRV_SAMSUNG_PMIC
 	help
 	 This driver supports a Samsung PMIC sysfs.
 
+config REGULATOR_S2MPU09
+	tristate "Samsung S2MPU09 voltage regulator"
+	depends on MFD_S2MPU09
+	help
+	 This driver supports a Samsung S2MPU09 voltage output regulator.
+
 config REGULATOR_S2MPS19
 	tristate "Samsung S2MPS19 voltage regulator"
 	depends on MFD_S2MPS19

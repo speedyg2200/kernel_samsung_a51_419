@@ -34,6 +34,7 @@ enum sys_powerdown {
 	SYS_FAPO,
 	SYS_SLEEP_USBL2,
 	SYS_SLEEP_HSI2ON,
+	SYS_SLEEP_USB_ON,
 	NUM_SYS_POWERDOWN,
 };
 

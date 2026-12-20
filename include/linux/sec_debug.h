@@ -152,8 +152,8 @@ extern void secdbg_exin_set_slave_ocp(void);
 #define secdbg_exin_set_aud(a)		do { } while (0)
 #define secdbg_exin_set_gpuinfo(a)		do { } while (0)
 #define secdbg_exin_set_epd(a)		do { } while (0)
-#define secdbg_exin_set_unfz(a)		do { } while (0)
-#define secdbg_exin_get_unfz(a)		do { } while (0)
+#define secdbg_exin_set_unfz(a, b)	do { } while (0)
+#define secdbg_exin_get_unfz()		("")
 #define secdbg_exin_set_master_ocp()		do { } while (0)
 #define secdbg_exin_set_slave_ocp()		do { } while (0)
 #endif /* CONFIG_SEC_DEBUG_EXTRA_INFO */
@@ -178,10 +178,17 @@ extern size_t dbg_snapshot_get_curr_ptr_for_sysrq(void);
 #endif
 
 /* SEC_LOCKUP_INFO */
+#ifdef CONFIG_SEC_DEBUG
 extern void secdbg_base_set_task_in_soft_lockup(uint64_t task);
 extern void secdbg_base_set_cpu_in_soft_lockup(uint64_t cpu);
 extern void secdbg_base_set_task_in_hard_lockup(uint64_t task);
 extern void secdbg_base_set_cpu_in_hard_lockup(uint64_t cpu);
+#else
+static inline void secdbg_base_set_task_in_soft_lockup(uint64_t task) {}
+static inline void secdbg_base_set_cpu_in_soft_lockup(uint64_t cpu) {}
+static inline void secdbg_base_set_task_in_hard_lockup(uint64_t task) {}
+static inline void secdbg_base_set_cpu_in_hard_lockup(uint64_t cpu) {}
+#endif
 
 /* unfrozen task */
 #ifdef CONFIG_SEC_DEBUG_UNFROZEN_TASK

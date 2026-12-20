@@ -158,7 +158,7 @@ extern void secdbg_softlockup_get_info(unsigned int cpu, void *info);
 #ifdef CONFIG_SEC_DEBUG_COMPLETE_HINT
 extern u64 secdbg_snapshot_get_hardlatency_info(unsigned int cpu);
 #else
-#define secdbg_snapshot_get_hardlatency_info(a)	do { } while (0)
+#define secdbg_snapshot_get_hardlatency_info(a)	(0)
 #endif
 
 
@@ -219,9 +219,8 @@ static struct task_struct *get_the_busiest_task(void)
 #define dbg_snapshot_post_panic()		do { } while(0)
 #define dbg_snapshot_post_reboot(a)		do { } while(0)
 #define dbg_snapshot_set_hardlockup(a)		do { } while(0)
-#define dbg_snapshot_get_hardlockup()		do { } while(0)
 #define dbg_snapshot_set_sjtag_status() do { } while (0)
-#define dbg_snasshot_get_sjtag_status() do { } while (0)
+#define dbg_snapshot_get_sjtag_status() (false)
 #define dbg_snapshot_get_debug_level()		do { } while(0)
 #define dbg_snapshot_get_debug_level_reg()	do { } while (0)
 #define dbg_snapshot_set_core_pmu_val(a,b)	do { } while (0)
@@ -255,7 +254,7 @@ static inline int dbg_snapshot_get_hardlockup(void)
 
 #define secdbg_hardlockup_get_info(a, b)	do { } while (0)
 #define secdbg_softlockup_get_info(a, b)	do { } while (0)
-#define secdbg_snapshot_get_hardlatency_info(a)	do { } while (0)
+#define secdbg_snapshot_get_hardlatency_info(a)	(0)
 
 static inline unsigned int dbg_snapshot_get_item_size(char *name)
 {

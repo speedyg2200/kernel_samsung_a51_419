@@ -937,7 +937,7 @@ static int cluster_sibling_weight(unsigned int cpu)
 	struct cpumask mask;
 	int pos;
 
-	if (IS_NULL(pm->modes[0])) {
+	if (!pm->modes[0]) {
 		pr_debug("ERROR: cpupm's node must be declared.\n");
 		BUG_ON(1);
 	}

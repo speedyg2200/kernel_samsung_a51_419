@@ -190,10 +190,11 @@ static inline bool lb_sibling_overutilized(int dst_cpu, struct sched_domain *sd,
 	return true;
 }
 #endif
-static inline bool lbt_overutilized(int cpu, int level)
+static inline bool lbt_overutilized(int cpu, int level, int sse)
 {
 	return false;
 }
+#define lb_cfs_tasks(rq, sse) (&(rq)->cfs_tasks)
 static inline void update_lbt_overutil(int cpu, unsigned long capacity) { }
 static inline void lb_update_misfit_status(struct task_struct *p, struct rq *rq, unsigned long task_h_load) { }
 static inline void set_lbt_overutil_with_migov(int enabled) { }

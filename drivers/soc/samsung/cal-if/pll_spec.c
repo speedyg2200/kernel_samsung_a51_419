@@ -287,6 +287,17 @@ static struct pll_spec gpll0718X_spec = {
 	150,		0,
 };
 
+static struct pll_spec gpll1054X_spec = {
+	1,		63,
+	64,		1023,
+	0,		6,
+	0,		0,
+	4*MHZ,		12*MHZ,
+	1500*MHZ,	3000*MHZ,
+	23.4*MHZ,	3000*MHZ,
+	150,		0,
+};
+
 struct pll_spec *pll_get_spec(struct cmucal_pll *pll)
 {
 	struct pll_spec *pll_spec;
@@ -327,6 +338,9 @@ struct pll_spec *pll_get_spec(struct cmucal_pll *pll)
 		break;
 	case PLL_1052X:
 		pll_spec = &gpll1052X_spec;
+		break;
+	case PLL_1054X:
+		pll_spec = &gpll1054X_spec;
 		break;
 	case PLL_1061X:
 		pll_spec = &gpll1061X_spec;

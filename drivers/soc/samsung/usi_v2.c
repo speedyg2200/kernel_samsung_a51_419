@@ -102,7 +102,7 @@ static int usi_v2_probe(struct platform_device *pdev)
 		return 0;
 	}
 
-#ifdef ENABLE_SENSORS_FPRINT_SECURE
+#if defined(ENABLE_SENSORS_FPRINT_SECURE) && defined(CONFIG_SENSORS_FP_USI_NUMBER)
 	if (data->ch_id == CONFIG_SENSORS_FP_USI_NUMBER) {
 		dev_info(&pdev->dev,
 				"usi configuration for secure channel is skipped(FP)\n");
@@ -136,7 +136,7 @@ static int usi_v2_resume_noirq(struct device *dev)
 		return 0;
 	}
 
-#ifdef ENABLE_SENSORS_FPRINT_SECURE
+#if defined(ENABLE_SENSORS_FPRINT_SECURE) && defined(CONFIG_SENSORS_FP_USI_NUMBER)
 	if (data->ch_id == CONFIG_SENSORS_FP_USI_NUMBER) {
 		dev_info(&pdev->dev,
 				"usi configuration for secure channel is skipped(FP)\n");

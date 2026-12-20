@@ -425,8 +425,10 @@ switch (pm_event) {
 case PM_SUSPEND_PREPARE:
 	spin_lock_irqsave(&wakeup_reason_lock, flags);
 	irqcount = 0;
+#ifdef CONFIG_SEC_PM_DEBUG
 	wakeup_src_cnt = 0;
 	wakeup_src_by_name = false;
+#endif
 	spin_unlock_irqrestore(&wakeup_reason_lock, flags);
 	/* monotonic time since boot */
 	last_monotime = ktime_get();

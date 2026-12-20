@@ -250,10 +250,12 @@ int exynos_usbdrd_inform_dp_use(int use, int lane_cnt)
 {
 	int ret = 0;
 
+#ifdef CONFIG_USB_XHCI_HCD
 	if ((use == 1) && (lane_cnt == 4)) {
 		ret = xhci_portsc_set(0);
 		udelay(1);
 	}
+#endif
 	return ret;
 }
 

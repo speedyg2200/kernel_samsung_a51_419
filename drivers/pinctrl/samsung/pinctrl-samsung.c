@@ -1410,7 +1410,7 @@ static void samsung_pinctrl_resume_dev(struct samsung_pinctrl_drv_data *drvdata)
 		if (!widths[PINCFG_TYPE_CON_PDN])
 			continue;
 
-#if defined(ENABLE_SENSORS_FPRINT_SECURE)
+#if defined(ENABLE_SENSORS_FPRINT_SECURE) && defined(CONFIG_SENSORS_FINGERPRINT)
 		fps_resume_set();
 #endif
 
@@ -1528,6 +1528,8 @@ static const struct of_device_id samsung_pinctrl_dt_match[] = {
 		.data = &exynos7_of_data },
 	{ .compatible = "samsung,exynos9820-pinctrl",
 		.data = &exynos9820_of_data },
+	{ .compatible = "samsung,exynos9610-pinctrl",
+		.data = &exynos9610_of_data },
 	{ .compatible = "samsung,exynos9830-pinctrl",
 		.data = &exynos9830_of_data },
 #endif

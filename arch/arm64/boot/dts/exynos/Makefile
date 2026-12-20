@@ -4,6 +4,9 @@ dtb-$(CONFIG_ARCH_EXYNOS) += \
 	exynos5433-tm2e.dtb	\
 	exynos7-espresso.dtb
 
+dtb-$(CONFIG_SOC_EXYNOS9610) += \
+	exynos9611.dtb
+
 dtb-$(CONFIG_SOC_EMULATOR9820) += exynos9820-emulator9820.dtb
 
 dtb-$(CONFIG_SOC_EXYNOS9820) += \

@@ -436,12 +436,14 @@ static int acpm_probe(struct platform_device *pdev)
 
 	exynos_acpm_timer_clear();
 
+#ifdef CONFIG_EXYNOS_DPU30
 	acpm_lcd_nb.notifier_call = acpm_lcd_notifier;
 	ret = register_lcd_status_notifier(&acpm_lcd_nb);
 	if (ret < 0) {
 		pr_err("failed to register lcd_nb(%d)\n", ret);
 		return ret;
 	}
+#endif
 
 	return ret;
 }

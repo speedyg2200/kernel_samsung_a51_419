@@ -2351,7 +2351,9 @@ static void rq_offline_rt(struct rq *rq)
 static void switched_from_rt(struct rq *rq, struct task_struct *p)
 {
 	frt_detach_task_rt_rq(p);
+#ifdef CONFIG_SCHED_EMS
 	frt_store_sched_avg(p, &p->rt.avg);
+#endif
 
 	/*
 	 * If there are other RT tasks then we will reschedule
@@ -2385,7 +2387,7 @@ void __init init_sched_rt_class(void)
  */
 static void switched_to_rt(struct rq *rq, struct task_struct *p)
 {
-#ifdef CONFIG_SMP
+#if defined(CONFIG_SMP) && defined(CONFIG_SCHED_EMS)
 	frt_sync_sched_avg(p, &p->rt.avg);
 #endif
 	frt_attach_task_rt_rq(p);

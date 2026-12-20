@@ -332,6 +332,14 @@ int pmucal_rae_handle_seq(struct pmucal_seq *seq, unsigned int seq_size)
 			if (pmucal_rae_check_condition(&seq[i]))
 				pmucal_rae_write(&seq[i]);
 			break;
+		case PMUCAL_INV_COND_WRITE:
+			if (!pmucal_rae_check_condition(&seq[i]))
+				pmucal_rae_write(&seq[i]);
+			break;
+		case PMUCAL_RAW_WAIT:
+			while (!pmucal_rae_check_value(&seq[i]))
+				;
+			break;
 		case PMUCAL_WAIT:
 		case PMUCAL_WAIT_TWO:
 			ret = pmucal_rae_wait(&seq[i], i);
@@ -427,6 +435,14 @@ int pmucal_rae_handle_cp_seq(struct pmucal_seq *seq, unsigned int seq_size)
 		case PMUCAL_COND_WRITE:
 			if (pmucal_rae_check_condition(&seq[i]))
 				pmucal_rae_write(&seq[i]);
+			break;
+		case PMUCAL_INV_COND_WRITE:
+			if (!pmucal_rae_check_condition(&seq[i]))
+				pmucal_rae_write(&seq[i]);
+			break;
+		case PMUCAL_RAW_WAIT:
+			while (!pmucal_rae_check_value(&seq[i]))
+				;
 			break;
 		case PMUCAL_WAIT:
 		case PMUCAL_WAIT_TWO:
