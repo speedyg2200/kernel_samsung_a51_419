@@ -264,6 +264,7 @@ struct devfreq_simple_ondemand_data {
 	unsigned int upthreshold;
 	unsigned int downdifferential;
 	unsigned int simple_scaling;
+	unsigned int multiplication_weight;
 	unsigned long cal_qos_max;
 	int pm_qos_class;
 	struct devfreq_notifier_block nb;

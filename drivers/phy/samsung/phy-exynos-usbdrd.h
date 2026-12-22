@@ -23,6 +23,8 @@
 #define EXYNOS_USBDEV_PHY_CONTROL	(0x704)
 #define EXYNOS_USBDRD_ENABLE		BIT(0)
 #define EXYNOS_USBHOST_ENABLE		BIT(1)
+/* enables TCXO_USB. 1:enable TCXO */
+#define ENABLE_TCXO_BUF_MASK		(0x10000)
 
 /* Exynos USB PHY registers */
 #define EXYNOS_FSEL_9MHZ6		0x0
@@ -195,6 +197,7 @@ struct exynos_usbdrd_phy {
 	int is_irq_enabled;
 	int is_usb3_rewa_enabled;
 	int is_usb3_phy_on;
+	int usb3phy_isolation;
 	int idle_ip_idx;
 	u32 phy_port;
 	u32 reverse_phy_port;

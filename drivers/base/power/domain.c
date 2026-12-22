@@ -2248,8 +2248,19 @@ static int __genpd_dev_pm_attach(struct device *dev, struct device_node *np,
 
 	ret = of_parse_phandle_with_args(np, "power-domains",
 				"#power-domain-cells", index, &pd_args);
-	if (ret < 0)
-		return ret;
+	if (ret < 0) {
+		if (ret != -ENOENT || index != 0)
+			return ret;
+
+		/*
+		 * Try legacy Samsung-specific bindings
+		 * (for Exynos 9610/9611 DT compatibility)
+		 */
+		pd_args.args_count = 0;
+		pd_args.np = of_parse_phandle(np, "samsung,power-domain", 0);
+		if (!pd_args.np)
+			return -ENOENT;
+	}
 
 	mutex_lock(&gpd_list_lock);
 	pd = genpd_get_from_provider(&pd_args);
@@ -2311,8 +2322,10 @@ int genpd_dev_pm_attach(struct device *dev)
 	 * can only attach one PM domain per device.
 	 */
 	if (of_count_phandle_with_args(dev->of_node, "power-domains",
-				       "#power-domain-cells") != 1)
-		return 0;
+				       "#power-domain-cells") != 1) {
+		if (!of_property_read_bool(dev->of_node, "samsung,power-domain"))
+			return 0;
+	}
 
 	return __genpd_dev_pm_attach(dev, dev->of_node, 0, true);
 }

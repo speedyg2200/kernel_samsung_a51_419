@@ -324,11 +324,15 @@ static void usb3_phy_control(struct dwc3_otg	*dotg,
 
 	if (on) {
 		dwc3_core_susphy_set(dwc, 0);
+#if IS_ENABLED(CONFIG_PHY_EXYNOS_USBDRD)
 		exynos_usbdrd_pipe3_enable(dwc->usb3_generic_phy);
+#endif
 		dwc3_core_susphy_set(dwc, 1);
 	} else {
 		dwc3_core_susphy_set(dwc, 0);
+#if IS_ENABLED(CONFIG_PHY_EXYNOS_USBDRD)
 		exynos_usbdrd_pipe3_disable(dwc->usb3_generic_phy);
+#endif
 		dwc3_core_susphy_set(dwc, 1);
 	}
 }

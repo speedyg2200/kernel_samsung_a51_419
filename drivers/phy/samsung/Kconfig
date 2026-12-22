@@ -114,9 +114,20 @@ config PHY_EXYNOS_DP_DEBUGFS
 	  This driver provides PHY debugging interface for USBDRD DP PHY controller
 	  present on Exynos SoC series.
 
+config PHY_EXYNOS_USBDRD3
+	tristate "Exynos SoC series USB3 DRD PHY driver (9610/9611)"
+	depends on ARCH_EXYNOS && OF
+	depends on HAS_IOMEM
+	depends on USB_DWC3_EXYNOS
+	select GENERIC_PHY
+	select MFD_SYSCON
+	default n
+	help
+	  Enable USB3 DRD PHY support for Exynos 9610/9611 SoC series.
+
 config PHY_SAMSUNG_USB_CAL
 	bool "Samsung USB PHY CAL"
-	depends on PHY_EXYNOS_USBDRD
+	depends on PHY_EXYNOS_USBDRD || PHY_EXYNOS_USBDRD3
 	default y
 	help
 	  Enable this to support CAL (Chip Abstraction Layer)
@@ -162,6 +173,14 @@ config PHY_EXYNOS_DISPLAYPORT
 	help
 	  Support for DISPLAYPORT PHY found on Samsung
 	  and EXYNOS SoCs.
+
+config PHY_EXYNOS8895_MIPI
+	tristate "Samsung EXYNOS8895/9610 SoC MIPI CSI/DSI PHY driver"
+	depends on HAS_IOMEM
+	depends on ARCH_EXYNOS && OF || COMPILE_TEST
+	select GENERIC_PHY
+	help
+	  Support for MIPI CSI and MIPI DSI DPHY found on Exynos 8895/9610 SoCs.
 
 config PHY_EXYNOS_MIPI_DSIM
 	tristate "Samsung EXYNOS SoC MIPI DSI D-PHY driver"

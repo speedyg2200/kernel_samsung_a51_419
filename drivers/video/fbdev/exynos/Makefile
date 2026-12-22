@@ -1,3 +1,4 @@
+obj-$(CONFIG_EXYNOS_DPU20)      += dpu20/
 obj-$(CONFIG_EXYNOS_DPU30)      += panel/
 ifdef CONFIG_EXYNOS_DPU30_DUAL
 obj-$(CONFIG_EXYNOS_DPU30)      += dpu30_dual/

@@ -230,6 +230,9 @@ struct exynos_usbphy_info {
 	/* SS PHY tune parameter */
 	struct exynos_usbphy_ss_tune *ss_tune;
 
+	/* Tune Parma list - Synopsys USB3 PHY */
+	struct exynos_usb_tune_param *ss_tune_param;
+
 	/* Tune Parma list */
 	struct exynos_usb_tune_param *tune_param;
 
