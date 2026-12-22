@@ -1063,9 +1063,9 @@ static void mark_wakeup_next_waiter(struct wake_q_head *wake_q,
  * Remove a waiter from a lock and give up
  *
  * Must be called with lock->wait_lock held and interrupts disabled. I must
- * have just failed to try_to_take_rt_mutex(). *
+ * have just failed to try_to_take_rt_mutex().
+ *
  * When invoked from rt_mutex_start_proxy_lock() waiter::task != current !
-
  */
 static void remove_waiter(struct rt_mutex *lock,
 			  struct rt_mutex_waiter *waiter)
@@ -1076,8 +1076,10 @@ static void remove_waiter(struct rt_mutex *lock,
 	struct rt_mutex *next_lock;
 
 	lockdep_assert_held(&lock->wait_lock);
+
 	if (!waiter_task) /* never enqueued */
 		return;
+
 	raw_spin_lock(&waiter_task->pi_lock);
 	rt_mutex_dequeue(lock, waiter);
 	waiter_task->pi_blocked_on = NULL;

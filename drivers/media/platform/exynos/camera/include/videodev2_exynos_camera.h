@@ -911,4 +911,15 @@ enum v4l2_recog_pattern {
 #define VIDIOC_S_RECOGNITION	_IOWR('V', 85, struct v4l2_recognition)
 #define VIDIOC_G_RECOGNITION	_IOR('V', 86, struct v4l2_recognition)
 
+/* Exynos 9611 FIMC-IS2 camera CIDs */
+#ifndef V4L2_CID_IS_S_FD_MODE
+#define V4L2_CID_IS_S_FD_MODE			(V4L2_CID_FIMC_IS_BASE + 77)
+#endif
+#ifndef V4L2_CID_IS_GET_REMOSAIC_CAL
+#define V4L2_CID_IS_GET_REMOSAIC_CAL		(V4L2_CID_SENSOR_BASE + 131)
+#endif
+#ifndef V4L2_CID_FLASH_GET_DELAYED_PREFLASH_TIME
+#define V4L2_CID_FLASH_GET_DELAYED_PREFLASH_TIME (V4L2_CID_SENSOR_BASE + 307)
+#endif
+
 #endif /* __LINUX_VIDEODEV2_EXYNOS_CAMERA_H */
