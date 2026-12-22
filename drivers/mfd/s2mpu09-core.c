@@ -446,6 +446,15 @@ static int s2mpu09_i2c_probe(struct i2c_client *i2c,
 
 	/* TODO */
 	if (s2mpu09_read_reg(i2c, S2MPU09_PMIC_REG_PMICID, &reg_data) < 0) {
+		static int acpm_defer_cnt;
+
+		if (acpm_defer_cnt++ < 10) {
+			dev_info(s2mpu09->dev,
+				"acpm ipc not ready yet, deferring s2mpu09 probe (%d)\n",
+				acpm_defer_cnt);
+			ret = -EPROBE_DEFER;
+			goto err_w_lock;
+		}
 		dev_err(s2mpu09->dev,
 			"device not found on this channel (this is not an error)\n");
 		ret = -ENODEV;

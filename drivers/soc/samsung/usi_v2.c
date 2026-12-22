@@ -110,6 +110,16 @@ static int usi_v2_probe(struct platform_device *pdev)
 	}
 #endif
 
+#ifdef CONFIG_SOC_EXYNOS9610
+	if (data->ch_id == 10 || data->ch_id == 18) {
+		dev_info(&pdev->dev,
+			"usi configuration for secure channel %d is skipped\n",
+			data->ch_id);
+		data->secure_mode = SECURE_MODE;
+		return 0;
+	}
+#endif
+
 	writel(data->mode, data->base);
 
 	dev_info(&pdev->dev, "usi_v2_probe() mode:%d\n", data->mode);
@@ -145,7 +155,17 @@ static int usi_v2_resume_noirq(struct device *dev)
 #endif
 
 	if (data->mode && data->base) {
-		writel(data->mode, data->base);
+	#ifdef CONFIG_SOC_EXYNOS9610
+	if (data->ch_id == 10 || data->ch_id == 18) {
+		dev_info(&pdev->dev,
+			"usi configuration for secure channel %d is skipped\n",
+			data->ch_id);
+		data->secure_mode = SECURE_MODE;
+		return 0;
+	}
+#endif
+
+	writel(data->mode, data->base);
 		dev_info(&pdev->dev, "%s mode:%d\n", __func__, data->mode);
 		ret = 0;
 	} else {

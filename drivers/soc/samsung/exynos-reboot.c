@@ -21,6 +21,7 @@
 #include <linux/reboot.h>
 #include <linux/soc/samsung/exynos-soc.h>
 #include <linux/debug-snapshot.h>
+#include <asm/cacheflush.h>
 
 #ifdef CONFIG_EXYNOS_ACPM
 #include <soc/samsung/acpm_ipc_ctrl.h>
@@ -83,7 +84,7 @@ int soc_has_big(void)
 #define BIG_CPU0_RESET				(0x3C0C)
 #define BIG_NONCPU_ETC_RESET			(0x3C8C)
 #define LITTLE_CPU0_ETC_RESET			(0x3C4C)
-#ifdef CONFIG_SOC_EXYNOS9810
+#if defined(CONFIG_SOC_EXYNOS9810) || defined(CONFIG_SOC_EXYNOS9610)
 #define SWRESET					(0x0400)
 #define RST_STAT				(0x0404)
 #define SWRESET_TRIGGER				(1 << 0)
@@ -96,7 +97,16 @@ int soc_has_big(void)
 #endif
 #define RESET_SEQUENCER_CONFIGURATION		(0x0500)
 #define PS_HOLD_EN				(1 << 8)
+#define EXYNOS_PMU_INFORM2			(0x0808)
+#define EXYNOS_PMU_INFORM3			(0x080C)
 #define EXYNOS_PMU_SYSIP_DAT0			(0x0810)
+
+#define SEC_REBOOT_END_OFFSET			(16)
+#define SEC_REBOOT_NORMAL			(0x4E)
+#define SEC_RESET_REASON_9610_UNKNOWN		(0x12345670)
+#define SEC_RESET_REASON_9610_DOWNLOAD		(0x12345671)
+#define SEC_RESET_REASON_9610_RECOVERY		(0x12345674)
+#define SEC_RESET_REASON_9610_BOOTLOADER	(0x1234567D)
 
 #define INFORM_NONE		0x0
 #define INFORM_RAMDUMP		0xd
@@ -180,6 +190,28 @@ static void exynos_reboot(enum reboot_mode mode, const char *cmd)
 	dev_emerg(exynos_reboot_dev, "reboot cmd: %s\n", cmd);
 
 	addr = exynos_pmu_base + EXYNOS_PMU_SYSIP_DAT0;
+#ifdef CONFIG_SOC_EXYNOS9610
+	/* Prevent LPM mode on S-Boot */
+	exynos_pmu_update(EXYNOS_PMU_INFORM2, 0xFF << SEC_REBOOT_END_OFFSET,
+			  SEC_REBOOT_NORMAL << SEC_REBOOT_END_OFFSET);
+	if (cmd) {
+		if (!strncmp(cmd, "recovery", 8) || !strncmp(cmd, "panic", 5) ||
+		    strstr(cmd, "failed")) {
+			dev_emerg(exynos_reboot_dev, "Setting S-Boot recovery reboot reason (0x%x)\n",
+				  SEC_RESET_REASON_9610_RECOVERY);
+			exynos_pmu_write(EXYNOS_PMU_INFORM3, SEC_RESET_REASON_9610_RECOVERY);
+		} else if (!strcmp(cmd, "download")) {
+			exynos_pmu_write(EXYNOS_PMU_INFORM3, SEC_RESET_REASON_9610_DOWNLOAD);
+		} else if (!strcmp(cmd, "bootloader") || !strcmp(cmd, "bl") ||
+			   !strcmp(cmd, "fastboot") || !strcmp(cmd, "fb")) {
+			exynos_pmu_write(EXYNOS_PMU_INFORM3, SEC_RESET_REASON_9610_BOOTLOADER);
+		} else {
+			exynos_pmu_write(EXYNOS_PMU_INFORM3, SEC_RESET_REASON_9610_UNKNOWN);
+		}
+	} else {
+		exynos_pmu_write(EXYNOS_PMU_INFORM3, SEC_RESET_REASON_9610_UNKNOWN);
+	}
+#else
 	if (cmd) {
 		if (!strcmp((char *)cmd, "charge")) {
 			__raw_writel(REBOOT_MODE_CHARGE, addr);
@@ -190,6 +222,7 @@ static void exynos_reboot(enum reboot_mode mode, const char *cmd)
 			__raw_writel(REBOOT_MODE_RECOVERY, addr);
 		}
 	}
+#endif
 
 	/* Check by each SoC */
 	soc_id = exynos_soc_info.product_id;
@@ -211,8 +244,11 @@ static void exynos_reboot(enum reboot_mode mode, const char *cmd)
 		break;
 	}
 
+#ifndef CONFIG_SOC_EXYNOS9610
 	/* Clear RST_STAT */
 	exynos_pmu_write(RST_STAT, 0);
+#endif
+	flush_cache_all();
 	/* Do S/W Reset */
 	dev_emerg(exynos_reboot_dev, "%s: Exynos SoC reset right now\n", __func__);
 	exynos_pmu_write(SWRESET, SWRESET_TRIGGER);

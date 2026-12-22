@@ -83,6 +83,8 @@ struct id_tbl_info {
 	unsigned reserved_6;
 };
 
+static struct asv_tbl_info asv_tbl_buf;
+static struct id_tbl_info id_tbl_buf;
 static volatile struct asv_tbl_info *asv_tbl;
 static volatile struct id_tbl_info *id_tbl;
 
@@ -166,45 +168,35 @@ int asv_get_table_ver(void)
 
 void id_get_rev(unsigned int *main_rev, unsigned int *sub_rev)
 {
-	*main_rev = id_tbl->main_rev;
-	*sub_rev =  id_tbl->sub_rev;
+	*main_rev = 0;
+	*sub_rev = 0;
 }
 
 int id_get_product_line(void)
 {
-	return id_tbl->product_line;
+	return 0;
 }
 
 int id_get_asb_ver(void)
 {
-	return id_tbl->asb_version;
+	return 0;
 }
 
 int asv_table_init(void)
 {
-	asv_tbl = ioremap(ASV_TABLE_BASE, SZ_4K);
-	if (!asv_tbl)
+	void __iomem *asv_base;
+	u32 val;
+
+	asv_base = ioremap(ASV_TABLE_BASE, SZ_4K);
+	if (!asv_base)
 		return 0;
 
+	asv_tbl = asv_base;
 	id_tbl = ioremap(ID_TABLE_BASE, SZ_4K);
 	if (!id_tbl)
 		return 0;
 
-#if !IS_ENABLED(CONFIG_SAMSUNG_PRODUCT_SHIP)
-	pr_info("asv_table_version : %d\n", asv_tbl->asv_table_version);
-	pr_info("  bigcpu grp : %d\n", asv_tbl->bigcpu_asv_group);
-	pr_info("  littlecpu grp : %d\n", asv_tbl->littlecpu_asv_group);
-	pr_info("  g3d grp : %d\n", asv_tbl->g3d_asv_group);
-	pr_info("  mif grp : %d\n", asv_tbl->mif_asv_group);
-	pr_info("  int grp : %d\n", asv_tbl->int_asv_group);
-	pr_info("  cam_disp grp : %d\n", asv_tbl->cam_disp_asv_group);
-	pr_info("  cp grp : %d\n", asv_tbl->cp_asv_group);
-	pr_info("  fsys grp : %d\n", asv_tbl->fsys_asv_group);
-	pr_info("  bigcpu ids : %d\n", id_tbl->ids_big);
-	pr_info("  g3d ids : %d\n", id_tbl->ids_g3d);
-	pr_info("  others ids : %d\n", id_tbl->ids_others);
-#endif
-
-	return asv_tbl->asv_table_version;
+	val = readl(asv_base + 0xc);
+	return val & 0x7f;
 }
 #endif

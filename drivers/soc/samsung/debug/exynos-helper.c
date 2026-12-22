@@ -74,7 +74,7 @@ static void exynos_post_panic_entry(void *val)
 {
 	flush_cache_all();
 
-#ifdef CONFIG_EXYNOS_SDM
+#if defined(CONFIG_EXYNOS_SDM) && defined(CONFIG_SEC_DEBUG)
 	if (dbg_snapshot_is_scratch() && secdbg_mode_enter_upload())
 		exynos_sdm_dump_secure_region();
 #endif
@@ -454,7 +454,9 @@ static void exynos_do_dpm_policy(void *val)
 		dbg_snapshot_spin_func();
 		break;
 	case GO_ARRAYDUMP_ID:
+#ifdef CONFIG_EXYNOS_ADV_TRACER
 		adv_tracer_arraydump();
+#endif
 		break;
 	case GO_SCANDUMP_ID:
 		/* BURN_IN CTRL */

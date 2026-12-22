@@ -1655,6 +1655,17 @@ static int configfs_composite_bind(struct usb_gadget *gadget,
 			list_del(&f->list);
 			ret = usb_add_function(c, f);
 			if (ret) {
+#ifdef CONFIG_USB_OLD_CONFIGFS
+				if (ret == -ENODEV && !gi->symboliclink_change_mode &&
+				    f->name &&
+				    (!strcmp(f->name, "mtp") || !strcmp(f->name, "ptp")) &&
+				    (!list_empty(&cfg->func_list) || !list_empty(&c->functions))) {
+					pr_info("usb: skipping unready ffs function '%s' during bind\n",
+						f->name);
+					list_add_tail(&f->list, &gi->linked_func);
+					continue;
+				}
+#endif
 				list_add(&f->list, &cfg->func_list);
 				goto err_purge_funcs;
 			}

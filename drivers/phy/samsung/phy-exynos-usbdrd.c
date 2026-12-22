@@ -1384,7 +1384,8 @@ static void exynos_usbdrd_utmi_exit(struct exynos_usbdrd_phy *phy_drd)
 		exynos_usbdrd_clk_disable(phy_drd, true);
 	}
 	phy_exynos_usb_v3p1_disable(&phy_drd->usbphy_info);
-	phy_exynos_usbdp_g2_v2_disable(&phy_drd->usbphy_sub_info);
+	if (phy_drd->usbphy_sub_info.pma_base)
+		phy_exynos_usbdp_g2_v2_disable(&phy_drd->usbphy_sub_info);
 
 	exynos_usbdrd_clk_disable(phy_drd, false);
 }
@@ -1403,6 +1404,9 @@ static int exynos_usbdrd_phy_exit(struct phy *phy)
 static void exynos_usbdrd_pipe3_init(struct exynos_usbdrd_phy *phy_drd)
 {
 	int value, ret;
+
+	if (!phy_drd->usbphy_sub_info.pma_base)
+		return;
 
 	if (gpio_is_valid(phy_drd->phy_port)) {
 		if (phy_drd->reverse_phy_port)
@@ -1510,7 +1514,8 @@ static int exynos_usbdrd_phy_init(struct phy *phy)
 static void __exynos_usbdrd_phy_shutdown(struct exynos_usbdrd_phy *phy_drd)
 {
 	phy_exynos_usb_v3p1_disable(&phy_drd->usbphy_info);
-	phy_exynos_usbdp_g2_v2_disable(&phy_drd->usbphy_sub_info);
+	if (phy_drd->usbphy_sub_info.pma_base)
+		phy_exynos_usbdp_g2_v2_disable(&phy_drd->usbphy_sub_info);
 }
 
 static void exynos_usbdrd_utmi_ilbk(struct exynos_usbdrd_phy *phy_drd)
@@ -1535,6 +1540,9 @@ static int exynos_usbdrd_pipe3_vendor_set(struct exynos_usbdrd_phy *phy_drd,
 		dev_info(phy_drd->dev, "%s - usb3 phy off, skip\n",__func__);
 		return ret;
 	}
+
+	if (phy_drd->usb3_irq_wakeup <= 0)
+		return 0;
 
 	if (is_cancel == 0) {
 		dev_info(phy_drd->dev, "%s - SS ReWA Enable\n",__func__);
@@ -1574,6 +1582,9 @@ static int exynos_usbdrd_utmi_vendor_set(struct exynos_usbdrd_phy *phy_drd,
 
 	dev_info(phy_drd->dev, "rewa irq : %d, enable: %d, cancel: %d\n",
 			phy_drd->is_irq_enabled, is_enable, is_cancel);
+
+	if (phy_drd->irq_wakeup <= 0 || phy_drd->irq_conn <= 0)
+		return 0;
 
 	if (is_cancel) {
 		if (is_enable) {
@@ -1632,6 +1643,9 @@ static void exynos_usbdrd_pipe3_tune(struct exynos_usbdrd_phy *phy_drd,
 	struct exynos_usb_tune_param *ss_tune_param = phy_drd->usbphy_sub_info.tune_param;
 	int i;
 
+	if (!phy_drd->usbphy_sub_info.pma_base || !ss_tune_param)
+		return;
+
 	dev_info(phy_drd->dev, "%s\n", __func__);
 
 	if (phy_state >= OTG_STATE_A_IDLE) {
@@ -1657,6 +1671,9 @@ static void exynos_usbdrd_utmi_tune(struct exynos_usbdrd_phy *phy_drd,
 {
 	struct exynos_usb_tune_param *hs_tune_param = phy_drd->usbphy_info.tune_param;
 	int i;
+
+	if (!hs_tune_param)
+		return;
 
 	dev_info(phy_drd->dev, "%s\n", __func__);
 
@@ -1702,19 +1719,22 @@ void exynos_usbdrd_ldo_control(struct exynos_usbdrd_phy *phy_drd, int on)
 	r_ldo12 = phy_drd->ldo12;
 
 	if (on) {
-		ret1 = regulator_enable(r_ldo10);
-		ret2 = regulator_enable(r_ldo11);
-		ret3 = regulator_enable(r_ldo12);
+		if (!IS_ERR_OR_NULL(r_ldo10))
+			ret1 = regulator_enable(r_ldo10);
+		if (!IS_ERR_OR_NULL(r_ldo11))
+			ret2 = regulator_enable(r_ldo11);
+		if (!IS_ERR_OR_NULL(r_ldo12))
+			ret3 = regulator_enable(r_ldo12);
 		if (ret1 || ret2 || ret3) {
 			dev_err(phy_drd->dev, "Failed to enable USB LDOs: %d %d %d\n",
 					ret1, ret2, ret3);
 		}
 	} else {
-		if (r_ldo10->rdev->use_count > 0)
+		if (!IS_ERR_OR_NULL(r_ldo10) && r_ldo10->rdev->use_count > 0)
 			ret1 = regulator_disable(phy_drd->ldo10);
-		if (r_ldo11->rdev->use_count > 0)
+		if (!IS_ERR_OR_NULL(r_ldo11) && r_ldo11->rdev->use_count > 0)
 			ret2 = regulator_disable(phy_drd->ldo11);
-		if (r_ldo12->rdev->use_count > 0)
+		if (!IS_ERR_OR_NULL(r_ldo12) && r_ldo12->rdev->use_count > 0)
 			ret3 = regulator_disable(phy_drd->ldo12);
 		if (ret1 || ret2 || ret3) {
 			dev_err(phy_drd->dev, "Failed to disable USB LDOs: %d %d %d\n",
@@ -1917,6 +1937,9 @@ int exynos_usbdrd_pipe3_enable(struct phy *phy)
 	struct phy_usb_instance *inst = phy_get_drvdata(phy);
 	struct exynos_usbdrd_phy *phy_drd = to_usbdrd_phy(inst);
 
+	if (!phy_drd->usbphy_sub_info.pma_base)
+		return 0;
+
 	phy_drd->is_usb3_phy_on = 1;
 	phy_exynos_usb_v3p1_g2_pma_ready(&phy_drd->usbphy_info);
 	phy_exynos_usbdp_g2_v2_enable(&phy_drd->usbphy_sub_info);
@@ -1929,6 +1952,9 @@ int exynos_usbdrd_pipe3_disable(struct phy *phy)
 {
 	struct phy_usb_instance *inst = phy_get_drvdata(phy);
 	struct exynos_usbdrd_phy *phy_drd = to_usbdrd_phy(inst);
+
+	if (!phy_drd->usbphy_sub_info.pma_base)
+		return 0;
 
 	phy_drd->is_usb3_phy_on = 0;
 	/* phy_exynos_usb_v3p1_pipe_ovrd(&phy_drd->usbphy_info); */
@@ -2061,6 +2087,24 @@ static int exynos_usbdrd_phy_probe(struct platform_device *pdev)
 	if (!phy_drd)
 		return -ENOMEM;
 
+#ifdef CONFIG_SOC_EXYNOS9610
+	{
+		static int ldo_defer_cnt;
+		struct regulator *chk_ldo;
+
+		chk_ldo = regulator_get_optional(NULL, "vdd_ldo12");
+		if (IS_ERR(chk_ldo)) {
+			if (ldo_defer_cnt++ < 10) {
+				dev_info(dev, "vdd_ldo12 not ready yet, deferring usbdrd phy probe (%d)\n",
+					 ldo_defer_cnt);
+				return -EPROBE_DEFER;
+			}
+		} else {
+			regulator_put(chk_ldo);
+		}
+	}
+#endif
+
 	dev_set_drvdata(dev, phy_drd);
 	phy_drd->dev = dev;
 
@@ -2070,39 +2114,45 @@ static int exynos_usbdrd_phy_probe(struct platform_device *pdev)
 	phy_drd->drv_data = drv_data;
 
 	phy_drd->irq_wakeup = platform_get_irq(pdev, 0);
-	irq_set_status_flags(phy_drd->irq_wakeup, IRQ_NOAUTOEN);
-	ret = devm_request_irq(dev, phy_drd->irq_wakeup, exynos_usbdrd_phy_wakeup_interrupt,
-			0, "phydrd-wakeup", phy_drd);
-	if (ret) {
-		dev_err(dev, "failed to request irq #%d --> %d\n",
-				phy_drd->irq_wakeup, ret);
-		return ret;
+	if (phy_drd->irq_wakeup > 0) {
+		irq_set_status_flags(phy_drd->irq_wakeup, IRQ_NOAUTOEN);
+		ret = devm_request_irq(dev, phy_drd->irq_wakeup, exynos_usbdrd_phy_wakeup_interrupt,
+				0, "phydrd-wakeup", phy_drd);
+		if (ret) {
+			dev_err(dev, "failed to request irq #%d --> %d\n",
+					phy_drd->irq_wakeup, ret);
+			return ret;
+		}
+		irq_set_irq_wake(phy_drd->irq_wakeup, 1);
 	}
-	irq_set_irq_wake(phy_drd->irq_wakeup, 1);
 
 	phy_drd->irq_conn = platform_get_irq(pdev, 1);
-	irq_set_status_flags(phy_drd->irq_conn, IRQ_NOAUTOEN);
-	ret = devm_request_irq(dev, phy_drd->irq_conn, exynos_usbdrd_phy_conn_interrupt,
-					0, "usb2-phydrd-conn", phy_drd);
-	if (ret) {
-		dev_err(dev, "failed to request irq #%d --> %d\n",
-				phy_drd->irq_conn, ret);
-		return ret;
+	if (phy_drd->irq_conn > 0) {
+		irq_set_status_flags(phy_drd->irq_conn, IRQ_NOAUTOEN);
+		ret = devm_request_irq(dev, phy_drd->irq_conn, exynos_usbdrd_phy_conn_interrupt,
+						0, "usb2-phydrd-conn", phy_drd);
+		if (ret) {
+			dev_err(dev, "failed to request irq #%d --> %d\n",
+					phy_drd->irq_conn, ret);
+			return ret;
+		}
+		irq_set_irq_wake(phy_drd->irq_conn, 1);
 	}
-	irq_set_irq_wake(phy_drd->irq_conn, 1);
 
 	phy_drd->usb3_irq_wakeup = platform_get_irq(pdev, 2);
-	irq_set_status_flags(phy_drd->usb3_irq_wakeup, IRQ_NOAUTOEN);
-	ret = devm_request_irq(dev, phy_drd->usb3_irq_wakeup,
-					exynos_usbdrd_usb3_phy_wakeup_interrupt,
-					0, "usb3-phydrd-conn", phy_drd);
-	if (ret) {
-		dev_err(dev, "failed to request irq #%d --> %d (For SS ReWA)\n",
-				phy_drd->usb3_irq_wakeup, ret);
-		/* Don't return probe failure for compatibility */
-		dev_err(dev, "Don't return probe failure for compatibility.\n");
-	} else {
-		irq_set_irq_wake(phy_drd->usb3_irq_wakeup, 1);
+	if (phy_drd->usb3_irq_wakeup > 0) {
+		irq_set_status_flags(phy_drd->usb3_irq_wakeup, IRQ_NOAUTOEN);
+		ret = devm_request_irq(dev, phy_drd->usb3_irq_wakeup,
+						exynos_usbdrd_usb3_phy_wakeup_interrupt,
+						0, "usb3-phydrd-conn", phy_drd);
+		if (ret) {
+			dev_err(dev, "failed to request irq #%d --> %d (For SS ReWA)\n",
+					phy_drd->usb3_irq_wakeup, ret);
+			/* Don't return probe failure for compatibility */
+			dev_err(dev, "Don't return probe failure for compatibility.\n");
+		} else {
+			irq_set_irq_wake(phy_drd->usb3_irq_wakeup, 1);
+		}
 	}
 
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
@@ -2162,9 +2212,9 @@ static int exynos_usbdrd_phy_probe(struct platform_device *pdev)
 	}
 	ret = of_property_read_u32(dev->of_node, "pmu_offset_dp", &pmu_offset_dp);
 	if (ret < 0) {
-		dev_err(dev, "couldn't read pmu_offset_dp on %s node, error = %d\n",
-						dev->of_node->name, ret);
-		goto err1;
+		dev_info(dev, "no pmu_offset_dp on %s node, defaulting to 0\n",
+						dev->of_node->name);
+		pmu_offset_dp = 0;
 	}
 	ret = of_property_read_u32(dev->of_node, "pmu_mask", &pmu_mask);
 	if (ret < 0) {
@@ -2311,6 +2361,21 @@ static int exynos_usbdrd_phy_probe(struct platform_device *pdev)
 	spin_lock_init(&phy_drd->lock);
 
 	dev_info(dev, "Get USB LDO!\n");
+#ifdef CONFIG_SOC_EXYNOS9610
+	phy_drd->ldo10 = regulator_get_optional(NULL, "vdd_ldo12");
+	if (IS_ERR(phy_drd->ldo10)) {
+		dev_warn(dev, "%s - vdd_ldo12 regulator_get fail (%ld)\n",
+			__func__, PTR_ERR(phy_drd->ldo10));
+		phy_drd->ldo10 = NULL;
+	}
+	phy_drd->ldo11 = regulator_get_optional(NULL, "vdd_ldo13");
+	if (IS_ERR(phy_drd->ldo11)) {
+		dev_warn(dev, "%s - vdd_ldo13 regulator_get fail (%ld)\n",
+			__func__, PTR_ERR(phy_drd->ldo11));
+		phy_drd->ldo11 = NULL;
+	}
+	phy_drd->ldo12 = NULL;
+#else
 	phy_drd->ldo10 = regulator_get(dev, "m_vdd_ldo10");
 	if (IS_ERR(phy_drd->ldo10) || phy_drd->ldo10 == NULL) {
 		dev_err(dev, "%s - ldo10_usb regulator_get fail %p %d\n",
@@ -2331,6 +2396,7 @@ static int exynos_usbdrd_phy_probe(struct platform_device *pdev)
 			__func__, phy_drd->ldo12, IS_ERR(phy_drd->ldo12));
 		return -ENODEV;
 	}
+#endif
 
 	phy_drd->is_irq_enabled = 0;
 	phy_drd->is_usb3_rewa_enabled = 0;

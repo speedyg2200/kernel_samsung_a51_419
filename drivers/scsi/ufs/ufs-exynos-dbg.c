@@ -750,7 +750,7 @@ void exynos_ufs_ctrl_cport_log(struct exynos_ufs *ufs,
 {
 	int type;
 
-	if (ufs_log_cport.poison_for_once == 0xDEADBEAF)
+	if (!ufs->debug.reg_cport || ufs_log_cport.poison_for_once == 0xDEADBEAF)
 		return;
 
 	type = (log_type << 4) | log_type;
@@ -774,7 +774,7 @@ void exynos_ufs_dump_cport_log(struct ufs_hba *hba)
 	u32 size = 0;
 	u32 cur_ptr = 0;
 
-	if (ufs_log_cport.poison_for_once == 0xDEADBEAF)
+	if (!ufs->debug.reg_cport || ufs_log_cport.poison_for_once == 0xDEADBEAF)
 		return;
 
 	/* CPort log disable */

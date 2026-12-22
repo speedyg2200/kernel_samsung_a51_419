@@ -52,6 +52,9 @@ struct acpm_framework {
 	u32 ipc_ap_max;
 	u32 ipc_cp_max;
 	u32 ipc_gnss_max;
+#ifdef CONFIG_SOC_EXYNOS9610
+	u32 ipc_shub_max;
+#endif
 	u32 ipc_wlbt_max;
 	u32 ipc_max;
 	u32 irq_max;
@@ -245,8 +248,13 @@ enum shard_buffer_type {
 };
 
 #define LOG_ID_SHIFT			(28)
+#ifdef CONFIG_SOC_EXYNOS9610
+#define LOG_LEVEL			(27)
+#define LOG_TIME_INDEX			(22)
+#else
 #define LOG_TIME_INDEX			(20)
 #define LOG_LEVEL			(19)
+#endif
 #define AVAILABLE_TIME			(26000)
 
 #define ACPM_DEBUG_PRINT

@@ -1040,7 +1040,8 @@ static int gic_irq_domain_translate(struct irq_domain *d,
 		*type = fwspec->param[2] & IRQ_TYPE_SENSE_MASK;
 
 		/* Make it clear that broken DTs are... broken */
-		WARN(*type == IRQ_TYPE_NONE, "Interrupt of type IRQ_TYPE_NONE is not allowed. hwirq:%lu", *hwirq);
+		if (*type == IRQ_TYPE_NONE)
+			pr_debug("Interrupt of type IRQ_TYPE_NONE. hwirq:%lu\n", *hwirq);
 		return 0;
 	}
 

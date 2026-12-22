@@ -37,6 +37,9 @@
 #include <linux/debug-snapshot-helper.h>
 
 #include <linux/sec_debug.h>
+#ifdef CONFIG_SOC_EXYNOS9610
+#include <soc/samsung/exynos-pmu.h>
+#endif
 
 static void dbg_snapshot_soc_dummy_func(void *dummy) {return;}
 static int dbg_snapshot_soc_dummy_func_int(unsigned int dummy) {return 0;}
@@ -677,6 +680,10 @@ static int dbg_snapshot_panic_handler(struct notifier_block *nb,
 		return 0;
 
 	dbg_snapshot_report_reason(DSS_SIGN_PANIC);
+#ifdef CONFIG_SOC_EXYNOS9610
+	exynos_pmu_update(0x0808, 0xFF << 16, 0x4E << 16);
+	exynos_pmu_write(0x080C, 0x12345674);
+#endif
 
 	local_irq_disable();
 	dev_emerg(dss_desc.dev, "debug-snapshot: panic - reboot[%s]\n", __func__);

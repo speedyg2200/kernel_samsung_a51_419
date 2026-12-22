@@ -696,9 +696,29 @@ static int exynos_ufs_init_system(struct exynos_ufs *ufs)
 	/* PHY isolation bypass */
 	exynos_ufs_ctrl_phy_pwr(ufs, true);
 
-	/* IO cohernecy */
+	/* IO coherency */
 	if (!of_get_child_by_name(dev->of_node, "ufs-io-coherency")) {
-		dev_err(dev, "Not configured to use IO coherency\n");
+		struct regmap *sysreg;
+
+		sysreg = syscon_regmap_lookup_by_phandle(dev->of_node,
+						"samsung,sysreg-fsys-phandle");
+		if (!IS_ERR(sysreg)) {
+			struct device_node *np_coh;
+			u32 offset = 0x1010, mask = 0x300, val = 0x300;
+
+			np_coh = of_get_child_by_name(dev->of_node, "ufs-dma-coherency");
+			if (np_coh) {
+				of_property_read_u32(np_coh, "offset", &offset);
+				of_property_read_u32(np_coh, "mask", &mask);
+				of_property_read_u32(np_coh, "val", &val);
+				of_node_put(np_coh);
+			}
+			regmap_update_bits(sysreg, offset, mask, val);
+			dev_info(dev, "Configured IO coherency via sysreg-fsys (off=0x%x, mask=0x%x, val=0x%x)\n",
+				 offset, mask, val);
+		} else {
+			dev_err(dev, "Not configured to use IO coherency\n");
+		}
 	} else {
 		if (!of_find_property(dev->of_node, "dma-coherent", NULL))
 			BUG();
@@ -726,7 +746,8 @@ static int exynos_ufs_get_clks(struct ufs_hba *hba)
 
 	list_for_each_entry(clki, head, list) {
 		if (!IS_ERR_OR_NULL(clki->clk)) {
-			if (!strcmp(clki->name, "GATE_UFS_EMBD"))
+			if (!strcmp(clki->name, "GATE_UFS_EMBD") ||
+			    !strcmp(clki->name, "GATE_UFS_EMBD_QCH_UFS"))
 				ufs->clk_hci = clki->clk;
 			if (!strcmp(clki->name, "UFS_EMBD")) {
 				ufs->clk_unipro = clki->clk;
@@ -1364,8 +1385,10 @@ static int exynos_ufs_populate_dt(struct device *dev, struct exynos_ufs *ufs)
 	}
 
 	ret = exynos_ufs_populate_dt_sys(dev, ufs);
-	if (ret)
+	if (ret) {
 		dev_err(dev, "failed to populate ufs-sys\n");
+		ret = 0;
+	}
 
 	exynos_ufs_get_pwr_mode(np, ufs);
 
@@ -1435,12 +1458,15 @@ static int exynos_ufs_probe(struct platform_device *pdev)
 
 	/* This must be before calling exynos_ufs_populate_dt */
 	ret = ufs_init_cal(ufs, ufs_host_index, pdev);
-	if (ret)
+	if (ret) {
+		ufs_perf_exit(ufs->perf);
 		return ret;
+	}
 
 	ret = exynos_ufs_populate_dt(dev, ufs);
 	if (ret) {
 		dev_err(dev, "failed to get dt info.\n");
+		ufs_perf_exit(ufs->perf);
 		return ret;
 	}
 
@@ -1456,6 +1482,10 @@ static int exynos_ufs_probe(struct platform_device *pdev)
 	pm_qos_add_request(&ufs->pm_qos_int, PM_QOS_DEVICE_THROUGHPUT, 0);
 
 	ret = ufshcd_pltfrm_init(pdev, &exynos_ufs_ops);
+	if (ret) {
+		pm_qos_remove_request(&ufs->pm_qos_int);
+		ufs_perf_exit(ufs->perf);
+	}
 
 	return ret;
 }

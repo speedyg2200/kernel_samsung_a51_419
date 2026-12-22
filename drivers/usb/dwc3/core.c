@@ -2070,7 +2070,8 @@ static int dwc3_probe(struct platform_device *pdev)
 #endif
 
 	/* Disable LDO */
-	phy_conn(dwc->usb2_generic_phy, 0);
+	if (!dwc->vbus_state && !IS_ERR_OR_NULL(dwc->usb2_generic_phy))
+		phy_conn(dwc->usb2_generic_phy, 0);
 
 	pr_info("%s: ---\n", __func__);
 
@@ -2110,7 +2111,8 @@ err1:
 
 	clk_bulk_disable(dwc->num_clks, dwc->clks);
 unprepare_clks:
-	phy_conn(dwc->usb2_generic_phy, 0);
+	if (!IS_ERR_OR_NULL(dwc->usb2_generic_phy))
+		phy_conn(dwc->usb2_generic_phy, 0);
 assert_reset:
 	reset_control_assert(dwc->reset);
 put_clks:

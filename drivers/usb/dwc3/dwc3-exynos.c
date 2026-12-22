@@ -252,7 +252,11 @@ int dwc3_exynos_rsw_start(struct device *dev)
 
 	/* B-device by default */
 	rsw->fsm->id = 1;
+#if !defined(CONFIG_USB_NOTIFY_LAYER)
+	rsw->fsm->b_sess_vld = 1;
+#else
 	rsw->fsm->b_sess_vld = 0;
+#endif
 
 	return 0;
 }

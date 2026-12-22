@@ -145,6 +145,10 @@ static const struct of_device_id of_exynos_chipid_ids[] = {
 		.compatible	= "samsung,exynos9830-chipid",
 		.data		= &drv_data_exynos9830,
 	},
+	{
+		.compatible	= "samsung,exynos9-chipid",
+		.data		= &drv_data_exynos9830,
+	},
 	{},
 };
 

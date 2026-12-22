@@ -71,7 +71,6 @@ static int ufs_perf_handler(void *data)
 	perf->is_active = true;
 	perf->is_locked = false;
 	perf->is_held = false;
-	init_waitqueue_head(&perf->wq_qos_hd);
 
 	while (ret == 0) {
 		if (kthread_should_stop())
@@ -136,7 +135,8 @@ static int ufs_perf_handler(void *data)
 			perf->wq_qos_cond = false;
 			spin_unlock_irqrestore(&perf->lock, flags);
 
-			ret = wait_event_interruptible(perf->wq_qos_hd, perf->wq_qos_cond);
+			ret = wait_event_interruptible(perf->wq_qos_hd,
+					perf->wq_qos_cond || kthread_should_stop());
 
 			trace_ufs_perf_lock(9);
 			spin_lock_irqsave(&perf->lock, flags);
@@ -327,11 +327,8 @@ bool ufs_perf_init(void **data, struct device *dev)
 
 	perf = (struct ufs_perf_control *)(*data);
 
-	perf->handler = kthread_run(ufs_perf_handler, perf,
-			"ufs_perf_%d", 0);
-	if (IS_ERR(perf->handler))
-		goto out;
-
+	spin_lock_init(&perf->lock);
+	init_waitqueue_head(&perf->wq_qos_hd);
 	timer_setup(&perf->reset_timer, ufs_perf_reset_timer, 0);
 
 	pm_qos_add_request(&perf->pm_qos_int, PM_QOS_DEVICE_THROUGHPUT, 0);
@@ -339,6 +336,17 @@ bool ufs_perf_init(void **data, struct device *dev)
 	pm_qos_add_request(&perf->pm_qos_cluster0, PM_QOS_CLUSTER0_FREQ_MIN, 0);
 	pm_qos_add_request(&perf->pm_qos_cluster1, PM_QOS_CLUSTER1_FREQ_MIN, 0);
 	pm_qos_add_request(&perf->pm_qos_cluster2, PM_QOS_CLUSTER2_FREQ_MIN, 0);
+
+	perf->handler = kthread_run(ufs_perf_handler, perf,
+			"ufs_perf_%d", 0);
+	if (IS_ERR(perf->handler)) {
+		pm_qos_remove_request(&perf->pm_qos_int);
+		pm_qos_remove_request(&perf->pm_qos_mif);
+		pm_qos_remove_request(&perf->pm_qos_cluster2);
+		pm_qos_remove_request(&perf->pm_qos_cluster1);
+		pm_qos_remove_request(&perf->pm_qos_cluster0);
+		goto out;
+	}
 
 	ret = true;
 out:
@@ -349,14 +357,17 @@ void ufs_perf_exit(void *data)
 {
 	struct ufs_perf_control *perf = (struct ufs_perf_control *)data;
 
-	if (perf && !IS_ERR(perf->handler)) {
+	if (perf && !IS_ERR_OR_NULL(perf->handler)) {
+		del_timer_sync(&perf->reset_timer);
+		perf->wq_qos_cond = true;
+		wake_up(&perf->wq_qos_hd);
+		kthread_stop(perf->handler);
+
 		pm_qos_remove_request(&perf->pm_qos_int);
 		pm_qos_remove_request(&perf->pm_qos_mif);
 		pm_qos_remove_request(&perf->pm_qos_cluster2);
 		pm_qos_remove_request(&perf->pm_qos_cluster1);
 		pm_qos_remove_request(&perf->pm_qos_cluster0);
-
-		kthread_stop(perf->handler);
 	}
 }
 

@@ -4398,17 +4398,24 @@ int sysctl_kswapd_perftune_cpumask_handler(struct ctl_table *table, int write,
 			void __user *buffer, size_t *length, loff_t *ppos)
 {
 	char *str;
+	size_t len;
 	int i, val = 0;
 
 	if (!write)
 		return -EINVAL;
 
-	str = memdup_user_nul(buffer, 4);
+	len = min_t(size_t, *length, 4);
+	str = memdup_user_nul(buffer, len);
+	if (IS_ERR(str))
+		return PTR_ERR(str);
+
 	for (i = 0; i < strlen(str); i++) {
 		if (str[i] >= '0' && str[i] <= '9')
 			val = val * 10 + str[i] - '0';
-		if (val > 255)
+		if (val > 255) {
+			kfree(str);
 			return -EINVAL;
+		}
 	}
 	kswapd_perftune_cpumask = val;
 	kfree(str);

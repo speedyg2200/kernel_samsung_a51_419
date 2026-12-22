@@ -85,7 +85,9 @@ void timestamp_write(void)
 		tmp_index = 0;
 
 	acpm_debug->timestamps[tmp_index] = cur_clk;
+#ifndef CONFIG_SOC_EXYNOS9610
 	acpm_initdata->timestamps[tmp_index] = cur_clk;
+#endif
 
 	__raw_writel(tmp_index, acpm_debug->time_index);
 	exynos_acpm_timer_clear();
@@ -833,6 +835,7 @@ static int acpm_ipc_probe(struct platform_device *pdev)
 	acpm_initdata = acpm_ipc->initdata;
 	acpm_srambase = acpm_ipc->sram_base;
 
+#ifndef CONFIG_SOC_EXYNOS9610
 	prop = of_get_property(node, "board-id", &len);
 	if (prop) {
 		acpm_initdata->board_info = be32_to_cpup(prop) & 0xff;
@@ -850,6 +853,7 @@ static int acpm_ipc_probe(struct platform_device *pdev)
 	}
 
 	dev_info(&pdev->dev, "board_info = 0x%x\n", acpm_initdata->board_info);
+#endif
 
 	acpm_ipc->dev = &pdev->dev;
 

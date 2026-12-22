@@ -42,11 +42,15 @@ static inline void exynos_pmu_clr_bit_atomic(unsigned int offset, unsigned int v
  */
 int exynos_pmu_read(unsigned int offset, unsigned int *val)
 {
+	if (!pmureg)
+		return -ENODEV;
 	return regmap_read(pmureg, offset, val);
 }
 
 int exynos_pmu_write(unsigned int offset, unsigned int val)
 {
+	if (!pmureg)
+		return -ENODEV;
 	return regmap_write(pmureg, offset, val);
 }
 
@@ -55,7 +59,9 @@ int exynos_pmu_update(unsigned int offset, unsigned int mask, unsigned int val)
 	int i;
 	unsigned long flags;
 
-	if (offset > 0x3fff) {
+	if (!pmu_alive || offset > 0x3fff) {
+		if (!pmureg)
+			return -ENODEV;
 		return regmap_update_bits(pmureg, offset, mask, val);
 	} else {
 		spin_lock_irqsave(&update_lock, flags);
@@ -302,10 +308,12 @@ static int exynos_pmu_probe(struct platform_device *pdev)
 	}
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "pmu_alive");
-	pmu_alive = devm_ioremap_resource(dev, res);
-	if (IS_ERR(pmu_alive)) {
-		pr_err("Failed to get address of PMU_ALIVE\n");
-		return PTR_ERR(pmu_alive);
+	if (res) {
+		pmu_alive = devm_ioremap_resource(dev, res);
+		if (IS_ERR(pmu_alive)) {
+			pr_err("Failed to get address of PMU_ALIVE\n");
+			return PTR_ERR(pmu_alive);
+		}
 	}
 	spin_lock_init(&update_lock);
 

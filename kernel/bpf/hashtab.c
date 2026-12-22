@@ -14,6 +14,11 @@
 #include "bpf_lru_list.h"
 #include "map_in_map.h"
 
+#ifndef CONFIG_LOCKDEP
+static inline void lockdep_register_key(struct lock_class_key *key) {}
+static inline void lockdep_unregister_key(struct lock_class_key *key) {}
+#endif
+
 #define HTAB_CREATE_FLAG_MASK						\
 	(BPF_F_NO_PREALLOC | BPF_F_NO_COMMON_LRU | BPF_F_NUMA_NODE |	\
 	 BPF_F_ACCESS_MASK | BPF_F_ZERO_SEED)

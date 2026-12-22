@@ -6497,8 +6497,10 @@ void cgroup_sk_alloc(struct sock_cgroup_data *skcd)
 	}
 
 	/* Don't associate the sock with unrelated interrupted task's cgroup. */
-	if (in_interrupt())
+	if (in_interrupt()) {
+		skcd->no_refcnt = 1;
 		return;
+	}
 
 	rcu_read_lock();
 
@@ -6529,6 +6531,7 @@ void cgroup_sk_clone(struct sock_cgroup_data *skcd)
 		 * Don't use cgroup_get_live().
 		 */
 		cgroup_get(sock_cgroup_ptr(skcd));
+		cgroup_bpf_get(sock_cgroup_ptr(skcd));
 	}
 }
 
