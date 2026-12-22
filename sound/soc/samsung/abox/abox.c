@@ -6154,6 +6154,8 @@ static int samsung_abox_probe(struct platform_device *pdev)
 		return ret;
 	}
 
+	dma_set_mask_and_coherent(dev, DMA_BIT_MASK(36));
+
 	data->dram_base = dmam_alloc_coherent(dev, DRAM_FIRMWARE_SIZE,
 			&data->dram_base_phys, GFP_KERNEL);
 	if (IS_ERR_OR_NULL(data->dram_base)) {

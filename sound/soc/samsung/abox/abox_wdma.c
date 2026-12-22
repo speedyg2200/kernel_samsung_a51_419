@@ -780,6 +780,8 @@ static int samsung_abox_wdma_probe(struct platform_device *pdev)
 	pm_runtime_no_callbacks(dev);
 	pm_runtime_enable(dev);
 
+	dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(36));
+
 	ret = snd_soc_register_component(&pdev->dev, &abox_wdma, NULL, 0);
 	if (ret < 0)
 		return ret;

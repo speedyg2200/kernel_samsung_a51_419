@@ -69,3 +69,5 @@ obj-$(CONFIG_SAMSUNG_TUI)	+= tui/
 obj-$(CONFIG_RT_REGMAP)		+= rt-regmap.o
 obj-$(CONFIG_DEV_RIL_BRIDGE) += dev_ril_bridge.o
 obj-y				+= samsung/
+obj-$(CONFIG_MCU_IPC)		+= mcu_ipc/
+obj-$(CONFIG_SEC_SIPC_MODEM_IF)	+= modem_v1/

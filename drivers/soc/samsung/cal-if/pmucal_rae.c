@@ -103,7 +103,8 @@ static int pmucal_rae_wait(struct pmucal_seq *seq, unsigned int idx)
 {
 	u32 timeout = 0;
 
-	if (seq->cond_base_va && seq->cond_offset)
+	if (seq->cond_base_va && seq->cond_offset &&
+	    (seq->cond_base_pa != seq->base_pa || seq->cond_offset != seq->offset))
 		if (!pmucal_rae_check_condition(seq))
 			return 0;
 
