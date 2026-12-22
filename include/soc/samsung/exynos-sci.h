@@ -185,7 +185,7 @@ void llc_dump(void);
 void sci_error_dump(void);
 #else
 #define llc_invalidate() do {} while (0)
-#define llc_flush() do {} while (0)
+#define llc_flush(a) do {} while (0)
 #define llc_region_alloc(a, b) do {} while (0)
 #define llc_dump() do {} while (0)
 #define sci_error_dump() do {} while (0)

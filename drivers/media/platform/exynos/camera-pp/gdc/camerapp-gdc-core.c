@@ -1871,6 +1871,9 @@ static const struct of_device_id exynos_gdc_match[] = {
 	{
 		.compatible = "samsung,exynos-is-gdc",
 	},
+	{
+		.compatible = "samsung,exynos5-camerapp-gdc",
+	},
 	{},
 };
 MODULE_DEVICE_TABLE(of, exynos_gdc_match);
