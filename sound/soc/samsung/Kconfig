@@ -196,6 +196,16 @@ config SND_SOC_ODROID
 	help
 	  Say Y here to enable audio support for the Odroid XU3/XU4.
 
+config SND_SOC_SAMSUNG_EXYNOS9610
+	tristate "Audio support on exynos9610"
+	select SND_SOC_SAMSUNG_ABOX
+	help
+		Say Y if you want to add support for audio on the Exynos9610.
+
+config SND_SOC_SAMSUNG_VOGUE_RT5665
+	tristate "Audio support for RT5665 on VOGUE"
+	select SND_SOC_RT5665
+
 config SND_SOC_SAMSUNG_EXYNOS9820
 	tristate "Audio support on exynos9820"
 	select SND_SOC_SAMSUNG_ABOX

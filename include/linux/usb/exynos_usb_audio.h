@@ -22,6 +22,8 @@
 #define USB_AUDIO_XHCI_BASE	0x10e00000
 #define USB_URAM_BASE		0x10ff0000
 #define USB_URAM_SIZE		SZ_1K * 12
+#elif defined(CONFIG_SOC_EXYNOS9610)
+#define USB_AUDIO_XHCI_BASE	0x13200000
 #else
 #error
 #endif

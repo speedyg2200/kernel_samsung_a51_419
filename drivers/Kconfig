@@ -243,6 +243,8 @@ source "drivers/vision/Kconfig"
 
 source "drivers/motor/Kconfig"
 
+source "drivers/vibrator/Kconfig"
+
 source "drivers/fingerprint/Kconfig"
 
 source "drivers/samsung/Kconfig"

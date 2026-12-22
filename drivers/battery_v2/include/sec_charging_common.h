@@ -42,8 +42,6 @@
 #define MFC_LDO_ON		1
 #define MFC_LDO_OFF		0
 
-#define TX_ID_CHECK_CNT		3
-
 enum power_supply_ext_property {
 	POWER_SUPPLY_EXT_PROP_CHECK_SLAVE_I2C = POWER_SUPPLY_PROP_MAX,
 	POWER_SUPPLY_EXT_PROP_MULTI_CHARGER_MODE,
@@ -51,7 +49,6 @@ enum power_supply_ext_property {
 	POWER_SUPPLY_EXT_PROP_WIRELESS_TRX_CMD,
 	POWER_SUPPLY_EXT_PROP_WIRELESS_TRX_VAL,
 	POWER_SUPPLY_EXT_PROP_WIRELESS_TX_ID,
-	POWER_SUPPLY_EXT_PROP_WIRELESS_TX_ID_CNT,
 	POWER_SUPPLY_EXT_PROP_WIRELESS_ERR,
 	POWER_SUPPLY_EXT_PROP_WIRELESS_SWITCH,
 	POWER_SUPPLY_EXT_PROP_WIRELESS_TX_ENABLE,
@@ -72,17 +69,17 @@ enum power_supply_ext_property {
 	POWER_SUPPLY_EXT_PROP_WIRELESS_INITIAL_WC_CHECK,
 	POWER_SUPPLY_EXT_PROP_WIRELESS_PARAM_INFO,
 	POWER_SUPPLY_EXT_PROP_WIRELESS_CHECK_FW_VER,
-	POWER_SUPPLY_EXT_PROP_WIRELESS_SGF,
 	POWER_SUPPLY_EXT_PROP_AICL_CURRENT,
 	POWER_SUPPLY_EXT_PROP_CHECK_MULTI_CHARGE,
 	POWER_SUPPLY_EXT_PROP_CHIP_ID,
 	POWER_SUPPLY_EXT_PROP_ERROR_CAUSE,
 	POWER_SUPPLY_EXT_PROP_SYSOVLO,
 	POWER_SUPPLY_EXT_PROP_VBAT_OVP,
+	POWER_SUPPLY_EXT_PROP_FGSRC_SWITCHING,
 	POWER_SUPPLY_EXT_PROP_USB_CONFIGURE,
-	POWER_SUPPLY_EXT_PROP_WDT_STATUS,
 	POWER_SUPPLY_EXT_PROP_WATER_DETECT,
 	POWER_SUPPLY_EXT_PROP_SURGE,
+	POWER_SUPPLY_EXT_PROP_DISABLE_FACTORY_MODE,
 	POWER_SUPPLY_EXT_PROP_SUB_PBA_TEMP_REC,
 	POWER_SUPPLY_EXT_PROP_OVERHEAT_NOTIFY,
 	POWER_SUPPLY_EXT_PROP_CHARGE_POWER,
@@ -101,41 +98,31 @@ enum power_supply_ext_property {
 	POWER_SUPPLY_EXT_PROP_DEFAULT_CURRENT,
 	POWER_SUPPLY_PROP_WIRELESS_RX_POWER,
 	POWER_SUPPLY_PROP_WIRELESS_MAX_VOUT,
-	POWER_SUPPLY_PROP_WIRELESS_ABNORMAL_PAD,
 	POWER_SUPPLY_EXT_PROP_CURRENT_EVENT,
-	POWER_SUPPLY_EXT_PROP_CURRENT_EVENT_CLEAR,
 	POWER_SUPPLY_EXT_PROP_PAD_VOLT_CTRL,
-	POWER_SUPPLY_EXT_PROP_WIRELESS_VOUT,
+	POWER_SUPPLY_EXT_PROP_CURRENT_EVENT_CLEAR,
 #if defined(CONFIG_WIRELESS_TX_MODE)
 	POWER_SUPPLY_EXT_PROP_WIRELESS_TX_AVG_CURR,
 #endif
-#if defined(CONFIG_DIRECT_CHARGING)
 	POWER_SUPPLY_EXT_PROP_CURRENT_MEASURE,
-	POWER_SUPPLY_EXT_PROP_DIRECT_CHARGER_MODE,
-	POWER_SUPPLY_EXT_PROP_CHARGING_ENABLED_DC,
-	POWER_SUPPLY_EXT_PROP_DIRECT_DONE,
-	POWER_SUPPLY_EXT_PROP_DIRECT_FIXED_PDO,
-	POWER_SUPPLY_EXT_PROP_DIRECT_WDT_CONTROL,
-	POWER_SUPPLY_EXT_PROP_DIRECT_VOLTAGE_MAX,
-	POWER_SUPPLY_EXT_PROP_DIRECT_CURRENT_MAX,
-	POWER_SUPPLY_EXT_PROP_DIRECT_FLOAT_MAX,
-	POWER_SUPPLY_EXT_PROP_DIRECT_ADC_CTRL,
-	POWER_SUPPLY_EXT_PROP_DIRECT_POWER_TYPE,
-	POWER_SUPPLY_EXT_PROP_DIRECT_HV_PDO,
-	POWER_SUPPLY_EXT_PROP_DIRECT_HAS_APDO,
-	POWER_SUPPLY_EXT_PROP_DIRECT_TA_ALERT,
-	POWER_SUPPLY_EXT_PROP_DIRECT_CHARGER_CHG_STATUS,
-	POWER_SUPPLY_EXT_PROP_CHANGE_CHARGING_SOURCE,
-	POWER_SUPPLY_EXT_PROP_DIRECT_CLEAR_ERR,
-	POWER_SUPPLY_EXT_PROP_DIRECT_SEND_UVDM,
-#endif
 	POWER_SUPPLY_EXT_PROP_SRCCAP,
 	POWER_SUPPLY_EXT_PROP_CHARGE_BOOST,
-	POWER_SUPPLY_EXT_PROP_WPC_EN,
-	POWER_SUPPLY_EXT_PROP_WPC_EN_MST,
-	POWER_SUPPLY_EXT_PROP_INFO,
+	POWER_SUPPLY_EXT_PROP_FUELGAUGE_RESET,
+	POWER_SUPPLY_EXT_PROP_FACTORY_VOLTAGE_REGULATION,
+	POWER_SUPPLY_EXT_PROP_ANDIG_IVR_SWITCH,
+	POWER_SUPPLY_EXT_PROP_FUELGAUGE_FACTORY,
+	POWER_SUPPLY_EXT_PROP_VOLT_SLOPE,
+#if defined(CONFIG_BATTERY_AGE_FORECAST)
+	POWER_SUPPLY_EXT_PROP_UPDATE_BATTERY_DATA,
+#endif
+	POWER_SUPPLY_EXT_PROP_ENABLE_HW_FACTORY_MODE,
 	POWER_SUPPLY_EXT_PROP_TTF_FULL_CAPACITY,
-	POWER_SUPPLY_EXT_PROP_WC_EPT_UNKNOWN,
+};
+
+enum ic_type {
+	IC_TYPE_UNKNOWN = 0,
+	IC_TYPE_IFPMIC_SM5713,
+	IC_TYPE_IFPMIC_S2MU106,
 };
 
 enum rx_device_type {
@@ -150,8 +137,8 @@ enum sec_battery_usb_conf {
 	USB_CURRENT_NONE = 0,
 	USB_CURRENT_SUSPENDED = 1,
 	USB_CURRENT_UNCONFIGURED = 100,
-	USB_CURRENT_HIGH_SPEED = 475,
-	USB_CURRENT_SUPER_SPEED = 850,
+	USB_CURRENT_HIGH_SPEED = 500,
+	USB_CURRENT_SUPER_SPEED = 900,
 };
 
 enum power_supply_ext_health {
@@ -360,18 +347,7 @@ enum sec_wireless_pad_id {
 	WC_PAD_ID_EXT_BATT_PACK = 0x40,
 	WC_PAD_ID_EXT_BATT_PACK_TA,
 	/* 0x50~6F : Reserved */
-	WC_PAD_ID_UNO_TX = 0x72,
-	WC_PAD_ID_UNO_TX_B0 = 0x80,
-	WC_PAD_ID_UNO_TX_B1,
-	WC_PAD_ID_UNO_TX_B2,
-	WC_PAD_ID_UNO_TX_MAX = 0x9F,
-	WC_PAD_ID_AUTH_PAD = 0xA0,
-	WC_PAD_ID_DAVINCI_PAD_V,
-	WC_PAD_ID_DAVINCI_PAD_H,
-	WC_PAD_ID_AUTH_PAD_ACLASS_END = 0xAF,
-	WC_PAD_ID_AUTH_PAD_END = 0xBF,
-	/* reserved 0xA1 ~ 0xBF for auth pad */
-	WC_PAD_ID_MAX = 0xFF,
+	WC_PAD_ID_MAX = 0x6F,
 };
 
 enum sec_wireless_rx_power_list {
@@ -471,21 +447,6 @@ enum sec_battery_measure_input {
 	SEC_BATTERY_VIN_UA,
 };
 
-enum sec_battery_wpc_en_ctrl {
-	WPC_EN_SYSFS = 0x1,
-	WPC_EN_CCIC = 0x2,
-	WPC_EN_CHARGING = 0x4,
-	WPC_EN_TX = 0x8,
-	WPC_EN_MST = 0x10,
-	WPC_EN_FW = 0x20,
-};
-
-enum sec_battery_direct_charging_source_ctrl {
-	SEC_TEST_MODE = 0x1,
-	SEC_SEND_UVDM = 0x2,
-	SEC_STORE_MODE = 0x4,
-};
-
 /* tx_event */
 #define BATT_TX_EVENT_WIRELESS_TX_STATUS		0x00000001
 #define BATT_TX_EVENT_WIRELESS_RX_CONNECT		0x00000002
@@ -503,13 +464,7 @@ enum sec_battery_direct_charging_source_ctrl {
 #define BATT_TX_EVENT_WIRELESS_TX_MISALIGN      0x00002000
 #define BATT_TX_EVENT_WIRELESS_TX_ETC           0x00004000
 #define BATT_TX_EVENT_WIRELESS_TX_RETRY			0x00008000
-#define BATT_TX_EVENT_WIRELESS_TX_5V_TA			0x00010000
-#define BATT_TX_EVENT_WIRELESS_ALL_MASK			0x0001ffff
-#define BATT_TX_EVENT_WIRELESS_TX_ERR			(BATT_TX_EVENT_WIRELESS_TX_FOD | BATT_TX_EVENT_WIRELESS_TX_HIGH_TEMP | \
-	BATT_TX_EVENT_WIRELESS_RX_UNSAFE_TEMP | BATT_TX_EVENT_WIRELESS_RX_CHG_SWITCH | BATT_TX_EVENT_WIRELESS_RX_CS100 | \
-	BATT_TX_EVENT_WIRELESS_TX_OTG_ON | BATT_TX_EVENT_WIRELESS_TX_LOW_TEMP | BATT_TX_EVENT_WIRELESS_TX_SOC_DRAIN | \
-	BATT_TX_EVENT_WIRELESS_TX_CRITICAL_EOC | BATT_TX_EVENT_WIRELESS_TX_CAMERA_ON | BATT_TX_EVENT_WIRELESS_TX_OCP | \
-	BATT_TX_EVENT_WIRELESS_TX_MISALIGN | BATT_TX_EVENT_WIRELESS_TX_ETC | BATT_TX_EVENT_WIRELESS_TX_5V_TA)
+#define BATT_TX_EVENT_WIRELESS_ALL_MASK			0x0000ffff
 
 #define SEC_BAT_ERROR_CAUSE_NONE		0x0000
 #define SEC_BAT_ERROR_CAUSE_FG_INIT_FAIL	0x0001
@@ -522,7 +477,6 @@ enum sec_battery_direct_charging_source_ctrl {
 #define SEC_BAT_TX_RETRY_MIX_TEMP		0x0008
 #define SEC_BAT_TX_RETRY_HIGH_TEMP		0x0010
 #define SEC_BAT_TX_RETRY_LOW_TEMP		0x0020
-#define SEC_BAT_TX_RETRY_OCP			0x0040
 
 /* ext_event */
 #define BATT_EXT_EVENT_NONE			0x00000000
@@ -575,6 +529,14 @@ enum sec_battery_full_charged {
 	SEC_BATTERY_FULLCHARGED_CHGINT,
 	/* charger power supply property, NO additional full condition */
 	SEC_BATTERY_FULLCHARGED_CHGPSY,
+};
+
+/* BATT_INBAT_VOLTAGE */
+enum sec_battery_fgsrc_switching {
+	SEC_BAT_INBAT_FGSRC_SWITCHING_VBAT = 0,
+	SEC_BAT_INBAT_FGSRC_SWITCHING_VSYS,
+	SEC_BAT_FGSRC_SWITCHING_VBAT,
+	SEC_BAT_FGSRC_SWITCHING_VSYS
 };
 
 enum ta_alert_mode {
@@ -666,6 +628,8 @@ enum sec_battery_ovp_uvlo {
 
 /* thermal source */
 enum sec_battery_thermal_source {
+	/* none */
+	SEC_BATTERY_THERMAL_SOURCE_NONE,
 	/* by fuel gauge */
 	SEC_BATTERY_THERMAL_SOURCE_FG,
 	/* by external source */
@@ -687,6 +651,15 @@ enum sec_battery_temp_check {
 };
 #define sec_battery_temp_check_t \
 	enum sec_battery_temp_check
+
+enum sec_battery_heating_prevention_method {
+	/* voltage based change */
+	SEC_BATTERY_BY_CHANGING_VOLTAGE = 0,
+	/* current based change */
+	SEC_BATTERY_BY_CHANGING_CURRENT,
+};
+#define sec_battery_heating_prevention_method_t \
+	enum sec_battery_heating_prevention_method
 
 /* cable check (can be used overlapped) */
 #define sec_battery_cable_check_t unsigned int
@@ -746,30 +719,28 @@ enum sec_battery_temp_check {
 /* SEC_FUELGAUGE_CAPACITY_TYPE_RAW
   * use capacity information from fuel gauge directly
   */
-#define SEC_FUELGAUGE_CAPACITY_TYPE_RAW		0x1
+#define SEC_FUELGAUGE_CAPACITY_TYPE_RAW		1
 /* SEC_FUELGAUGE_CAPACITY_TYPE_SCALE
   * rescale capacity by scaling, need min and max value for scaling
   */
-#define SEC_FUELGAUGE_CAPACITY_TYPE_SCALE	0x2
+#define SEC_FUELGAUGE_CAPACITY_TYPE_SCALE	2
 /* SEC_FUELGAUGE_CAPACITY_TYPE_DYNAMIC_SCALE
   * change only maximum capacity dynamically
   * to keep time for every SOC unit
   */
-#define SEC_FUELGAUGE_CAPACITY_TYPE_DYNAMIC_SCALE	0x4
+#define SEC_FUELGAUGE_CAPACITY_TYPE_DYNAMIC_SCALE	4
 /* SEC_FUELGAUGE_CAPACITY_TYPE_ATOMIC
   * change capacity value by only -1 or +1
   * no sudden change of capacity
   */
-#define SEC_FUELGAUGE_CAPACITY_TYPE_ATOMIC	0x8
+#define SEC_FUELGAUGE_CAPACITY_TYPE_ATOMIC	8
 /* SEC_FUELGAUGE_CAPACITY_TYPE_SKIP_ABNORMAL
   * skip current capacity value
   * if it is abnormal value
   */
-#define SEC_FUELGAUGE_CAPACITY_TYPE_SKIP_ABNORMAL	0x10
+#define SEC_FUELGAUGE_CAPACITY_TYPE_SKIP_ABNORMAL	16
 
-#define SEC_FUELGAUGE_CAPACITY_TYPE_CAPACITY_POINT	0x20
-
-#define SEC_FUELGAUGE_CAPACITY_TYPE_LOST_SOC	0x40
+#define SEC_FUELGAUGE_CAPACITY_TYPE_CAPACITY_POINT	32
 
 /* charger function settings (can be used overlapped) */
 #define sec_charger_functions_t unsigned int
@@ -819,16 +790,22 @@ struct sec_age_data {
 	unsigned int recharge_condition_vcell;
 	unsigned int full_condition_vcell;
 	unsigned int full_condition_soc;
+#if defined(CONFIG_STEP_CHARGING)
+	unsigned int step_charging_condition;
+#endif
+#if defined(CONFIG_BATTERY_AGE_FORECAST_B2B)
+	unsigned int max_charging_current;
+#endif
 };
 
 #define sec_age_data_t \
 	struct sec_age_data
+#endif
 
 typedef struct {
 	unsigned int cycle;
 	unsigned int asoc;
 } battery_health_condition;
-#endif
 
 struct sec_wireless_rx_power_info {
 	unsigned int vout;
@@ -839,52 +816,18 @@ struct sec_wireless_rx_power_info {
 	unsigned int rx_power;
 };
 
+struct lcp_data {
+	unsigned int siop;
+	unsigned int lcp; /* limit charging power */
+};
+
+struct lcp_siop {
+	struct lcp_data *data;
+	unsigned int size;
+};
+
 #define sec_wireless_rx_power_info_t \
 	struct sec_wireless_rx_power_info
-
-#define LRP_PROPS 12
-#define FOREACH_LRP_TYPE(GEN_LRP_TYPE) \
-	GEN_LRP_TYPE(LRP_NORMAL) \
-	GEN_LRP_TYPE(LRP_25W) \
-	GEN_LRP_TYPE(LRP_45W) \
-	GEN_LRP_TYPE(LRP_MAX)
-
-#define GENERATE_LRP_ENUM(ENUM) ENUM,
-#define GENERATE_LRP_STRING(STRING) #STRING,
-
-enum LRP_TYPE_ENUM {
-	FOREACH_LRP_TYPE(GENERATE_LRP_ENUM)
-};
-
-static const char * const LRP_TYPE_STRING[] = {
-	FOREACH_LRP_TYPE(GENERATE_LRP_STRING)
-};
-
-enum {
-	LRP_NONE = 0,
-	LRP_STEP1,
-	LRP_STEP2,
-};
-
-enum {
-	ST1 = 0,
-	ST2,
-};
-
-enum {
-	LCD_ON = 0,
-	LCD_OFF,
-};
-
-struct lrp_temp_t {
-	int trig[2][2];
-	int recov[2][2];
-};
-
-struct lrp_current_t {
-	int st_icl[2];
-	int st_fcc[2];
-};
 
 struct sec_battery_platform_data {
 	/* NO NEED TO BE CHANGED */
@@ -925,8 +868,7 @@ struct sec_battery_platform_data {
 	/* NO NEED TO BE CHANGED */
 	unsigned int pre_afc_input_current;
 	unsigned int pre_wc_afc_input_current;
-	unsigned int store_mode_afc_input_current;
-	unsigned int store_mode_hv_wireless_input_current;
+	unsigned int select_pd_input_current;
 	unsigned int store_mode_max_input_power;
 	unsigned int prepare_ta_delay;
 
@@ -984,6 +926,7 @@ struct sec_battery_platform_data {
 	unsigned int swelling_low_rechg_voltage;
 	unsigned int swelling_low_rechg_thr;
 	unsigned int swelling_drop_voltage_condition;
+	bool swelling_drop_float_voltage_lowtemp;
 
 #if defined(CONFIG_CALC_TIME_TO_FULL)
 	unsigned int ttf_hv_12v_charge_current;
@@ -997,19 +940,10 @@ struct sec_battery_platform_data {
 
 #if defined(CONFIG_STEP_CHARGING)
 	/* step charging */
-	unsigned int **step_charging_condition;
+	unsigned int *step_charging_condition;
 	unsigned int *step_charging_condition_curr;
 	unsigned int *step_charging_current;
 	unsigned int *step_charging_float_voltage;
-#if defined(CONFIG_DIRECT_CHARGING)
-	unsigned int *dc_step_chg_cond_vol;
-	unsigned int **dc_step_chg_cond_soc;
-	unsigned int *dc_step_chg_cond_iin;
-	int dc_step_chg_iin_check_cnt;
-
-	unsigned int *dc_step_chg_val_iout;
-	unsigned int *dc_step_chg_val_vfloat;
-#endif
 #endif
 
 	/* Monitor setting */
@@ -1036,9 +970,6 @@ struct sec_battery_platform_data {
 	sec_battery_thermal_source_t wpc_thermal_source; /* To confirm the wpc temperature */
 	sec_battery_thermal_source_t slave_thermal_source; /* To confirm the slave charger temperature */
 	sec_battery_thermal_source_t sub_bat_thermal_source; /* To confirm the sub battery temperature */
-#if defined(CONFIG_DIRECT_CHARGING)
-	sec_battery_thermal_source_t dchg_thermal_source; /* To confirm the charger temperature */
-#endif
 
 	/*
 	 * inbat_adc_table
@@ -1054,9 +985,6 @@ struct sec_battery_platform_data {
 	sec_bat_adc_table_data_t *slave_chg_temp_adc_table;
 	sec_bat_adc_table_data_t *inbat_adc_table;
 	sec_bat_adc_table_data_t *sub_bat_temp_adc_table;
-#if defined(CONFIG_DIRECT_CHARGING)
-	sec_bat_adc_table_data_t *dchg_temp_adc_table;
-#endif
 
 	unsigned int temp_adc_table_size;
 	unsigned int temp_amb_adc_table_size;
@@ -1066,12 +994,8 @@ struct sec_battery_platform_data {
 	unsigned int slave_chg_temp_adc_table_size;
 	unsigned int inbat_adc_table_size;
 	unsigned int sub_bat_temp_adc_table_size;
-#if defined(CONFIG_DIRECT_CHARGING)
-	unsigned int dchg_temp_adc_table_size;
-#endif
 
 	sec_battery_temp_check_t temp_check_type;
-	int lrp_temp_check_type;
 	unsigned int temp_check_count;
 	sec_battery_temp_check_t usb_temp_check_type;
 	sec_battery_temp_check_t usb_temp_check_type_backup;
@@ -1079,9 +1003,8 @@ struct sec_battery_platform_data {
 	sec_battery_temp_check_t wpc_temp_check_type;
 	sec_battery_temp_check_t slave_chg_temp_check_type;
 	unsigned int sub_bat_temp_check_type;
-#if defined(CONFIG_DIRECT_CHARGING)
-	sec_battery_temp_check_t dchg_temp_check_type;
-#endif
+
+	sec_battery_heating_prevention_method_t chg_heating_prevention_method; /* To select heating prevention method */
 
 	unsigned int inbat_voltage;
 
@@ -1114,21 +1037,8 @@ struct sec_battery_platform_data {
 	int chg_12v_high_temp;
 	int chg_high_temp;
 	int chg_high_temp_recovery;
-
-	int dchg_high_temp[4];
-	int dchg_high_temp_recovery[4];
-	int dchg_high_batt_temp[4];
-	int dchg_high_batt_temp_recovery[4];
-
-	struct lrp_temp_t lrp_temp[LRP_MAX];
-	struct lrp_current_t lrp_curr[LRP_MAX];
-
 	unsigned int chg_charging_limit_current;
 	unsigned int chg_input_limit_current;
-#if defined(CONFIG_DIRECT_CHARGING)
-	unsigned int dchg_charging_limit_current;
-	unsigned int dchg_input_limit_current;
-#endif
 	unsigned int wpc_temp_control_source;
 	unsigned int wpc_temp_lcd_on_control_source;
 	int wpc_high_temp;
@@ -1142,20 +1052,13 @@ struct sec_battery_platform_data {
 	unsigned int wc_full_input_limit_current;
 	unsigned int max_charging_current;
 	unsigned int max_charging_charge_power;
-	unsigned int apdo_max_volt;
 	int mix_high_temp;
 	int mix_high_chg_temp;
-#if defined(CONFIG_DIRECT_CHARGING)
-	int mix_high_dc_temp;
-#endif
 	int mix_high_temp_recovery;
 	unsigned int charging_limit_by_tx_check; /* check limited charging current during wireless power sharing with cable charging */
 	unsigned int charging_limit_current_by_tx;
 	unsigned int wpc_input_limit_by_tx_check; /* check limited wpc input current with tx device */
 	unsigned int wpc_input_limit_current_by_tx;
-	unsigned int non_wc20_wpc_charging_limit;
-	int non_wc20_wpc_high_temp;
-	int non_wc20_wpc_high_temp_recovery;
 
 	/* If these is NOT full check type or NONE full check type,
 	 * it is skipped
@@ -1210,11 +1113,12 @@ struct sec_battery_platform_data {
 
 	unsigned int store_mode_charging_max;
 	unsigned int store_mode_charging_min;
-	unsigned int store_mode_buckoff;
 	/* charger */
 	char *charger_name;
 	char *fgsrc_switch_name;
 	bool support_fgsrc_change;
+
+	bool enable_water_resistance;
 
 	/* wireless charger */
 	char *wireless_charger_name;
@@ -1235,9 +1139,9 @@ struct sec_battery_platform_data {
 	int age_step;
 	int age_data_length;
 	sec_age_data_t* age_data;
-
-	battery_health_condition* health_condition;
 #endif
+	battery_health_condition* health_condition;
+
 	int siop_input_limit_current;
 	int siop_charging_limit_current;
 	int siop_hv_input_limit_current;
@@ -1245,11 +1149,11 @@ struct sec_battery_platform_data {
 	int siop_hv_charging_limit_current;
 	int siop_hv_12v_input_limit_current;
 	int siop_hv_12v_charging_limit_current;
-#if defined(CONFIG_DIRECT_CHARGING)
-	int siop_apdo_input_limit_current;
-	int siop_apdo_charging_limit_current;
-#endif
+
+	/* set current in some siop_level case */
 	int input_current_by_siop_20;
+
+	struct lcp_siop lcp_table;
 
 	int siop_wireless_input_limit_current;
 	int siop_wireless_charging_limit_current;
@@ -1342,13 +1246,9 @@ struct sec_charger_platform_data {
 	unsigned long chg_irq_attr;
 	unsigned int chg_ocp_current;
 	unsigned int chg_ocp_dtc;
-	unsigned int topoff_time;
-	unsigned int float_voltage_in_factory;
 
 	/* otg_en setting */
 	int otg_en;
-
-	unsigned int wc_current_step;
 
 	/* OVP/UVLO check */
 	sec_battery_ovp_uvlo_t ovp_uvlo_check_type;
@@ -1394,6 +1294,10 @@ struct sec_fuelgauge_platform_data {
 	int capacity_min;
 
 #if defined(CONFIG_BATTERY_AGE_FORECAST)
+	int num_age_step;
+	int age_step;
+	int age_data_length;
+	sec_age_data_t* age_data;
 	unsigned int full_condition_soc;
 #endif
 };
@@ -1430,8 +1334,8 @@ static inline struct power_supply *get_power_supply_by_name(char *name)
 			ret = psy->desc->function##_property(psy, \
 				(enum power_supply_property) (property), &(value)); \
 			if (ret < 0) {	\
-				pr_err("%s: Fail to %s "#function" "#property" (%d)\n", \
-						__func__, name, ret);	\
+				pr_err("%s: Fail to %s "#function" (%d=>%d)\n", \
+						__func__, name, (property), ret);	\
 				value.intval = 0;	\
 			}	\
 		} else {	\
@@ -1447,108 +1351,102 @@ static inline struct power_supply *get_power_supply_by_name(char *name)
 	[(driver)->pdata->battery_type])
 
 #define is_hv_wireless_pad_type(cable_type) ( \
-	(cable_type == SEC_WIRELESS_PAD_WPC_HV) || \
-	(cable_type == SEC_WIRELESS_PAD_WPC_PACK_HV) || \
-	(cable_type == SEC_WIRELESS_PAD_WPC_STAND_HV) || \
-	(cable_type == SEC_WIRELESS_PAD_VEHICLE_HV) || \
-	(cable_type == SEC_WIRELESS_PAD_WPC_HV_20) || \
-	(cable_type == SEC_WIRELESS_PAD_WPC_DUO_HV_20_LIMIT))
+	cable_type == SEC_WIRELESS_PAD_WPC_HV || \
+	cable_type == SEC_WIRELESS_PAD_WPC_PACK_HV || \
+	cable_type == SEC_WIRELESS_PAD_WPC_STAND_HV || \
+	cable_type == SEC_WIRELESS_PAD_VEHICLE_HV || \
+	cable_type == SEC_WIRELESS_PAD_WPC_HV_20 || \
+	cable_type == SEC_WIRELESS_PAD_WPC_DUO_HV_20_LIMIT)
 
 #define is_nv_wireless_pad_type(cable_type) ( \
-	(cable_type == SEC_WIRELESS_PAD_WPC) || \
-	(cable_type == SEC_WIRELESS_PAD_WPC_PACK) || \
-	(cable_type == SEC_WIRELESS_PAD_WPC_STAND) || \
-	(cable_type == SEC_WIRELESS_PAD_PMA) || \
-	(cable_type == SEC_WIRELESS_PAD_VEHICLE) || \
-	(cable_type == SEC_WIRELESS_PAD_WPC_PREPARE_HV_20) || \
-	(cable_type == SEC_WIRELESS_PAD_PREPARE_HV))
+	cable_type == SEC_WIRELESS_PAD_WPC || \
+	cable_type == SEC_WIRELESS_PAD_WPC_PACK || \
+	cable_type == SEC_WIRELESS_PAD_WPC_STAND || \
+	cable_type == SEC_WIRELESS_PAD_PMA || \
+	cable_type == SEC_WIRELESS_PAD_VEHICLE || \
+	cable_type == SEC_WIRELESS_PAD_WPC_PREPARE_HV_20 || \
+	cable_type == SEC_WIRELESS_PAD_PREPARE_HV)
 
 #define is_wireless_pad_type(cable_type) \
 	(is_hv_wireless_pad_type(cable_type) || is_nv_wireless_pad_type(cable_type))
 
 #define is_hv_wireless_type(cable_type) ( \
-	(cable_type == SEC_BATTERY_CABLE_HV_WIRELESS) || \
-	(cable_type == SEC_BATTERY_CABLE_HV_WIRELESS_ETX) || \
-	(cable_type == SEC_BATTERY_CABLE_WIRELESS_HV_STAND) || \
-	(cable_type == SEC_BATTERY_CABLE_HV_WIRELESS_20) || \
-	(cable_type == SEC_BATTERY_CABLE_HV_WIRELESS_20_LIMIT) || \
-	(cable_type == SEC_BATTERY_CABLE_WIRELESS_HV_VEHICLE) || \
-	(cable_type == SEC_BATTERY_CABLE_WIRELESS_HV_PACK))
+	cable_type == SEC_BATTERY_CABLE_HV_WIRELESS || \
+	cable_type == SEC_BATTERY_CABLE_HV_WIRELESS_ETX || \
+	cable_type == SEC_BATTERY_CABLE_WIRELESS_HV_STAND || \
+	cable_type == SEC_BATTERY_CABLE_HV_WIRELESS_20 || \
+	cable_type == SEC_BATTERY_CABLE_HV_WIRELESS_20_LIMIT || \
+	cable_type == SEC_BATTERY_CABLE_WIRELESS_HV_VEHICLE || \
+	cable_type == SEC_BATTERY_CABLE_WIRELESS_HV_PACK)
 
 #define is_nv_wireless_type(cable_type)	( \
-	(cable_type == SEC_BATTERY_CABLE_WIRELESS) || \
-	(cable_type == SEC_BATTERY_CABLE_PMA_WIRELESS) || \
-	(cable_type == SEC_BATTERY_CABLE_WIRELESS_PACK) || \
-	(cable_type == SEC_BATTERY_CABLE_WIRELESS_STAND) || \
-	(cable_type == SEC_BATTERY_CABLE_WIRELESS_VEHICLE) || \
-	(cable_type == SEC_BATTERY_CABLE_PREPARE_WIRELESS_HV) || \
-	(cable_type == SEC_BATTERY_CABLE_PREPARE_WIRELESS_20) || \
-	(cable_type == SEC_BATTERY_CABLE_WIRELESS_TX))
+	cable_type == SEC_BATTERY_CABLE_WIRELESS || \
+	cable_type == SEC_BATTERY_CABLE_PMA_WIRELESS || \
+	cable_type == SEC_BATTERY_CABLE_WIRELESS_PACK || \
+	cable_type == SEC_BATTERY_CABLE_WIRELESS_STAND || \
+	cable_type == SEC_BATTERY_CABLE_WIRELESS_VEHICLE || \
+	cable_type == SEC_BATTERY_CABLE_PREPARE_WIRELESS_HV || \
+	cable_type == SEC_BATTERY_CABLE_PREPARE_WIRELESS_20 || \
+	cable_type == SEC_BATTERY_CABLE_WIRELESS_TX)
 
 #define is_wireless_type(cable_type) \
 	(is_hv_wireless_type(cable_type) || is_nv_wireless_type(cable_type))
 
-#define is_wireless_fake_type(cable_type) \
-	(is_wireless_type(cable_type) || (cable_type == SEC_BATTERY_CABLE_WIRELESS_FAKE))
-
 #define is_not_wireless_type(cable_type) ( \
-	(cable_type != SEC_BATTERY_CABLE_WIRELESS) && \
-	(cable_type != SEC_BATTERY_CABLE_PMA_WIRELESS) && \
-	(cable_type != SEC_BATTERY_CABLE_WIRELESS_PACK) && \
-	(cable_type != SEC_BATTERY_CABLE_WIRELESS_STAND) && \
-	(cable_type != SEC_BATTERY_CABLE_HV_WIRELESS) && \
-	(cable_type != SEC_BATTERY_CABLE_HV_WIRELESS_ETX) && \
-	(cable_type != SEC_BATTERY_CABLE_PREPARE_WIRELESS_HV) && \
-	(cable_type != SEC_BATTERY_CABLE_WIRELESS_HV_STAND) && \
-	(cable_type != SEC_BATTERY_CABLE_WIRELESS_VEHICLE) && \
-	(cable_type != SEC_BATTERY_CABLE_WIRELESS_HV_VEHICLE) && \
-	(cable_type != SEC_BATTERY_CABLE_WIRELESS_TX) && \
-	(cable_type != SEC_BATTERY_CABLE_PREPARE_WIRELESS_20) && \
-	(cable_type != SEC_BATTERY_CABLE_HV_WIRELESS_20) && \
-	(cable_type != SEC_BATTERY_CABLE_HV_WIRELESS_20_LIMIT) && \
-	(cable_type != SEC_BATTERY_CABLE_WIRELESS_HV_PACK))
+	cable_type != SEC_BATTERY_CABLE_WIRELESS && \
+	cable_type != SEC_BATTERY_CABLE_PMA_WIRELESS && \
+	cable_type != SEC_BATTERY_CABLE_WIRELESS_PACK && \
+	cable_type != SEC_BATTERY_CABLE_WIRELESS_STAND && \
+	cable_type != SEC_BATTERY_CABLE_HV_WIRELESS && \
+	cable_type != SEC_BATTERY_CABLE_HV_WIRELESS_ETX && \
+	cable_type != SEC_BATTERY_CABLE_PREPARE_WIRELESS_HV && \
+	cable_type != SEC_BATTERY_CABLE_WIRELESS_HV_STAND && \
+	cable_type != SEC_BATTERY_CABLE_WIRELESS_VEHICLE && \
+	cable_type != SEC_BATTERY_CABLE_WIRELESS_HV_VEHICLE && \
+	cable_type != SEC_BATTERY_CABLE_WIRELESS_TX && \
+	cable_type != SEC_BATTERY_CABLE_PREPARE_WIRELESS_20 && \
+	cable_type != SEC_BATTERY_CABLE_HV_WIRELESS_20 && \
+	cable_type != SEC_BATTERY_CABLE_HV_WIRELESS_20_LIMIT && \
+	cable_type != SEC_BATTERY_CABLE_WIRELESS_HV_PACK)
 
 #define is_wired_type(cable_type) \
 	(is_not_wireless_type(cable_type) && (cable_type != SEC_BATTERY_CABLE_NONE) && \
 	(cable_type != SEC_BATTERY_CABLE_OTG))
 
 #define is_hv_qc_wire_type(cable_type) ( \
-	(cable_type == SEC_BATTERY_CABLE_QC20) || \
-	(cable_type == SEC_BATTERY_CABLE_QC30))
+	cable_type == SEC_BATTERY_CABLE_QC20 || \
+	cable_type == SEC_BATTERY_CABLE_QC30)
 
 #define is_hv_afc_wire_type(cable_type) ( \
-	(cable_type == SEC_BATTERY_CABLE_9V_ERR) || \
-	(cable_type == SEC_BATTERY_CABLE_9V_TA) || \
-	(cable_type == SEC_BATTERY_CABLE_9V_UNKNOWN) || \
-	(cable_type == SEC_BATTERY_CABLE_12V_TA))
+	cable_type == SEC_BATTERY_CABLE_9V_ERR || \
+	cable_type == SEC_BATTERY_CABLE_9V_TA || \
+	cable_type == SEC_BATTERY_CABLE_9V_UNKNOWN || \
+	cable_type == SEC_BATTERY_CABLE_12V_TA)
 
 #define is_hv_wire_9v_type(cable_type) ( \
-	(cable_type == SEC_BATTERY_CABLE_9V_ERR) || \
-	(cable_type == SEC_BATTERY_CABLE_9V_TA) || \
-	(cable_type == SEC_BATTERY_CABLE_9V_UNKNOWN) || \
-	(cable_type == SEC_BATTERY_CABLE_QC20))
+	cable_type == SEC_BATTERY_CABLE_9V_ERR || \
+	cable_type == SEC_BATTERY_CABLE_9V_TA || \
+	cable_type == SEC_BATTERY_CABLE_9V_UNKNOWN || \
+	cable_type == SEC_BATTERY_CABLE_QC20)
 
 #define is_hv_wire_12v_type(cable_type) ( \
-	(cable_type == SEC_BATTERY_CABLE_12V_TA) || \
-	(cable_type == SEC_BATTERY_CABLE_QC30))
+	cable_type == SEC_BATTERY_CABLE_12V_TA || \
+	cable_type == SEC_BATTERY_CABLE_QC30)
 
 #define is_hv_wire_type(cable_type) ( \
 	is_hv_afc_wire_type(cable_type) || is_hv_qc_wire_type(cable_type))
 
 #define is_nocharge_type(cable_type) ( \
-	(cable_type == SEC_BATTERY_CABLE_NONE) || \
-	(cable_type == SEC_BATTERY_CABLE_OTG) || \
-	(cable_type == SEC_BATTERY_CABLE_POWER_SHARING))
+	cable_type == SEC_BATTERY_CABLE_NONE || \
+	cable_type == SEC_BATTERY_CABLE_OTG || \
+	cable_type == SEC_BATTERY_CABLE_POWER_SHARING)
 
 #define is_slate_mode(battery) ((battery->current_event & SEC_BAT_CURRENT_EVENT_SLATE) \
 		== SEC_BAT_CURRENT_EVENT_SLATE)
 
 #define is_pd_wire_type(cable_type) ( \
-	(cable_type == SEC_BATTERY_CABLE_PDIC) || \
-	(cable_type == SEC_BATTERY_CABLE_PDIC_APDO))
+	cable_type == SEC_BATTERY_CABLE_PDIC)
 
-#define is_pd_apdo_wire_type(cable_type) ( \
-	(cable_type == SEC_BATTERY_CABLE_PDIC_APDO))
 #define is_pd_fpdo_wire_type(cable_type) ( \
-	(cable_type == SEC_BATTERY_CABLE_PDIC))
+	cable_type == SEC_BATTERY_CABLE_PDIC)
 #endif /* __SEC_CHARGING_COMMON_H */

@@ -21,12 +21,14 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307 USA
  *
  */
+
 #ifndef __MUIC_NOTIFIER_H__
 #define __MUIC_NOTIFIER_H__
 
 #include <linux/muic/muic.h>
+#include <linux/notifier.h>
 #if defined(CONFIG_CCIC_NOTIFIER)
-#include <linux/usb/typec/common/pdic_notifier.h>
+#include <linux/usb/typec/pdic_notifier.h>
 #endif
 
 /* MUIC notifier call chain command */
@@ -49,21 +51,21 @@ typedef enum {
 	MUIC_NOTIFY_DEV_USB,
 	MUIC_NOTIFY_DEV_TSP,
 	MUIC_NOTIFY_DEV_CHARGER,
-	MUIC_NOTIFY_DEV_PDIC,
 	MUIC_NOTIFY_DEV_CPUIDLE,
 	MUIC_NOTIFY_DEV_CPUFREQ,
 #ifdef CONFIG_USB_TYPEC_MANAGER_NOTIFIER
 	MUIC_NOTIFY_DEV_MANAGER,
 #endif
+	MUIC_NOTIFY_DEV_HSUART,
 	MUIC_NOTIFY_DEV_CABLE_DATA,
+	MUIC_NOTIFY_DEV_MODEM,
+	MUIC_NOTIFY_DEV_PDIC,
 } muic_notifier_device_t;
 
 struct muic_notifier_struct {
 	muic_attached_dev_t attached_dev;
 	muic_notifier_cmd_t cmd;
-#if defined(CONFIG_CCIC_NOTIFIER)
 	CC_NOTI_ATTACH_TYPEDEF cxt;
-#endif
 	struct blocking_notifier_head notifier_call_chain;
 };
 
@@ -82,11 +84,12 @@ extern void muic_notifier_logically_attach_attached_dev(muic_attached_dev_t new_
 extern void muic_notifier_logically_detach_attached_dev(muic_attached_dev_t cur_dev);
 extern void muic_notifier_chg_off(muic_attached_dev_t new_dev);
 
-#if defined(CONFIG_CCIC_S2MU004) || defined(CONFIG_CCIC_S2MU106)
+#ifdef CONFIG_USE_CCIC
 extern int muic_ccic_notifier_register(struct notifier_block *nb,
 		notifier_fn_t notifier, muic_notifier_device_t listener);
 extern int muic_ccic_notifier_unregister(struct notifier_block *nb);
 #endif
+
 /* muic notifier register/unregister API
  * for used any where want to receive muic attached device attach/detach. */
 extern int muic_notifier_register(struct notifier_block *nb,

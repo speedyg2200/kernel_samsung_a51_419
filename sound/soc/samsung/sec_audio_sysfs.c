@@ -19,92 +19,15 @@
  *
  */
 
-#include <linux/err.h>
 #include <linux/init.h>
-#include <linux/module.h>
-#include <linux/of.h>
+#include <linux/err.h>
 #include <linux/platform_device.h>
-#include <linux/slab.h>
 #include <linux/time.h>
-#include <linux/uaccess.h>
 #include <linux/wait.h>
+#include <linux/module.h>
+#include <linux/slab.h>
 
 #include <sound/samsung/sec_audio_sysfs.h>
-
-#define EARJACK_DEV_ID 0
-#define CODEC_DEV_ID 1
-#define AMP_DEV_ID 2
-
-/* bigdata add */
-#define DECLARE_AMP_BIGDATA_SYSFS(id) \
-static ssize_t audio_amp_##id##_temperature_max_show(struct device *dev, \
-	struct device_attribute *attr, char *buf) \
-{ \
-	int report = 0; \
-	if (audio_data->get_amp_temperature_max) \
-		report = audio_data->get_amp_temperature_max((id)); \
-	else \
-		dev_info(dev, "%s: No callback registered\n", __func__); \
-	return snprintf(buf, PAGE_SIZE, "%d\n", report); \
-} \
-static DEVICE_ATTR(temperature_max_##id, S_IRUGO | S_IWUSR | S_IWGRP, \
-			audio_amp_##id##_temperature_max_show, NULL); \
-static ssize_t audio_amp_##id##_temperature_keep_max_show(struct device *dev, \
-	struct device_attribute *attr, char *buf) \
-{ \
-	int report = 0; \
-	if (audio_data->get_amp_temperature_keep_max) \
-		report = audio_data->get_amp_temperature_keep_max((id)); \
-	else \
-		dev_info(dev, "%s: No callback registered\n", __func__); \
-	return snprintf(buf, PAGE_SIZE, "%d\n", report); \
-} \
-static DEVICE_ATTR(temperature_keep_max_##id, S_IRUGO | S_IWUSR | S_IWGRP, \
-			audio_amp_##id##_temperature_keep_max_show, NULL); \
-static ssize_t audio_amp_##id##_temperature_overcount_show(struct device *dev, \
-	struct device_attribute *attr, char *buf) \
-{ \
-	int report = 0; \
-	if (audio_data->get_amp_temperature_overcount) \
-		report = audio_data->get_amp_temperature_overcount((id)); \
-	else \
-		dev_info(dev, "%s: No callback registered\n", __func__); \
-	return snprintf(buf, PAGE_SIZE, "%d\n", report); \
-} \
-static DEVICE_ATTR(temperature_overcount_##id, S_IRUGO | S_IWUSR | S_IWGRP, \
-			audio_amp_##id##_temperature_overcount_show, NULL); \
-static ssize_t audio_amp_##id##_excursion_max_show(struct device *dev, \
-	struct device_attribute *attr, char *buf) \
-{ \
-	int report = 0; \
-	if (audio_data->get_amp_excursion_max) \
-		report = audio_data->get_amp_excursion_max((id)); \
-	else \
-		dev_info(dev, "%s: No callback registered\n", __func__); \
-	return snprintf(buf, PAGE_SIZE, "%04d\n", report); \
-} \
-static DEVICE_ATTR(excursion_max_##id, S_IRUGO | S_IWUSR | S_IWGRP, \
-			audio_amp_##id##_excursion_max_show, NULL); \
-static ssize_t audio_amp_##id##_excursion_overcount_show(struct device *dev, \
-	struct device_attribute *attr, char *buf) \
-{ \
-	int report = 0; \
-	if (audio_data->get_amp_excursion_overcount) \
-		report = audio_data->get_amp_excursion_overcount(id); \
-	else \
-		dev_info(dev, "%s: No callback registered\n", __func__); \
-	return snprintf(buf, PAGE_SIZE, "%d\n", report); \
-} \
-static DEVICE_ATTR(excursion_overcount_##id, S_IRUGO | S_IWUSR | S_IWGRP, \
-			audio_amp_##id##_excursion_overcount_show, NULL); \
-static struct attribute *audio_amp_##id##_attr[] = { \
-	&dev_attr_temperature_max_##id.attr, \
-	&dev_attr_temperature_keep_max_##id.attr, \
-	&dev_attr_temperature_overcount_##id.attr, \
-	&dev_attr_excursion_max_##id.attr, \
-	&dev_attr_excursion_overcount_##id.attr, \
-	NULL, \
-}
 
 struct sec_audio_sysfs_data *audio_data;
 
@@ -252,7 +175,7 @@ static ssize_t force_enable_antenna_store(struct device *dev,
 {
 	if (audio_data->set_force_enable_antenna) {
 		if ((!size) || (buf[0] != '1')) {
-			dev_info(dev, "%s: antenna disable\n", __func__);
+			dev_info(dev, "%s: antenna disble\n", __func__);
 			audio_data->set_force_enable_antenna(0);
 		} else {
 			dev_info(dev, "%s: update antenna enable\n", __func__);
@@ -352,161 +275,9 @@ static struct attribute_group sec_audio_codec_attr_group = {
 	.attrs = sec_audio_codec_attr,
 };
 
-/* bigdata */
-int audio_register_temperature_max_cb(int (*temperature_max) (enum amp_id))
-{
-	if (audio_data->get_amp_temperature_max) {
-		dev_err(audio_data->amp_dev,
-				"%s: Already registered\n", __func__);
-		return -EEXIST;
-	}
-
-	audio_data->get_amp_temperature_max = temperature_max;
-
-	return 0;
-}
-EXPORT_SYMBOL_GPL(audio_register_temperature_max_cb);
-
-int audio_register_temperature_keep_max_cb(int (*temperature_keep_max) (enum amp_id))
-{
-	if (audio_data->get_amp_temperature_keep_max) {
-		dev_err(audio_data->amp_dev,
-				"%s: Already registered\n", __func__);
-		return -EEXIST;
-	}
-
-	audio_data->get_amp_temperature_keep_max = temperature_keep_max;
-
-	return 0;
-}
-EXPORT_SYMBOL_GPL(audio_register_temperature_keep_max_cb);
-
-int audio_register_temperature_overcount_cb(int (*temperature_overcount) (enum amp_id))
-{
-	if (audio_data->get_amp_temperature_overcount) {
-		dev_err(audio_data->amp_dev,
-				"%s: Already registered\n", __func__);
-		return -EEXIST;
-	}
-
-	audio_data->get_amp_temperature_overcount = temperature_overcount;
-
-	return 0;
-}
-EXPORT_SYMBOL_GPL(audio_register_temperature_overcount_cb);
-
-int audio_register_excursion_max_cb(int (*excursion_max) (enum amp_id))
-{
-	if (audio_data->get_amp_excursion_max) {
-		dev_err(audio_data->amp_dev,
-				"%s: Already registered\n", __func__);
-		return -EEXIST;
-	}
-
-	audio_data->get_amp_excursion_max = excursion_max;
-
-	return 0;
-}
-EXPORT_SYMBOL_GPL(audio_register_excursion_max_cb);
-
-int audio_register_excursion_overcount_cb(int (*excursion_overcount) (enum amp_id))
-{
-	if (audio_data->get_amp_excursion_overcount) {
-		dev_err(audio_data->amp_dev,
-				"%s: Already registered\n", __func__);
-		return -EEXIST;
-	}
-
-	audio_data->get_amp_excursion_overcount = excursion_overcount;
-
-	return 0;
-}
-EXPORT_SYMBOL_GPL(audio_register_excursion_overcount_cb);
-
-DECLARE_AMP_BIGDATA_SYSFS(0);
-DECLARE_AMP_BIGDATA_SYSFS(1);
-DECLARE_AMP_BIGDATA_SYSFS(2);
-DECLARE_AMP_BIGDATA_SYSFS(3);
-
-static struct attribute_group sec_audio_amp_big_data_attr_group[AMP_ID_MAX] = {
-	[AMP_0] = {.attrs = audio_amp_0_attr, },
-	[AMP_1] = {.attrs = audio_amp_1_attr, },
-	[AMP_2] = {.attrs = audio_amp_2_attr, },
-	[AMP_3] = {.attrs = audio_amp_3_attr, },
-};
-
-static int sec_audio_sysfs_probe(struct platform_device *pdev)
-{
-	struct device_node *np = pdev->dev.of_node;
-	int i;
-
-	if (audio_data == NULL) {
-		dev_err(&pdev->dev, "%s: no audio_data\n", __func__);
-		return -ENOMEM;
-	}
-
-	audio_data->no_earjack = of_property_read_bool(np, "audio,no-earjack");
-
-	if (audio_data->no_earjack) {
-		dev_info(&pdev->dev, "%s: remove earjack sysfs dev\n", __func__);
-		if (audio_data->jack_dev) {
-			sysfs_remove_group(&audio_data->jack_dev->kobj,
-					&sec_audio_jack_attr_group);
-			device_destroy(audio_data->audio_class, EARJACK_DEV_ID);
-		}
-	}
-
-	of_property_read_u32(np, "audio,num-amp", &audio_data->num_amp);
-	if (audio_data->num_amp > 0) {
-		for (i = audio_data->num_amp; i < AMP_ID_MAX; i++) {
-			sysfs_remove_group(&audio_data->amp_dev->kobj,
-				&sec_audio_amp_big_data_attr_group[i]);
-		}
-	}
-
-	return 0;
-}
-
-static int sec_audio_sysfs_remove(struct platform_device *pdev)
-{
-	int i;
-
-	if (audio_data->num_amp == 0)
-		audio_data->num_amp = AMP_ID_MAX;
-
-	for (i = 0; i < audio_data->num_amp; i++) {
-		sysfs_remove_group(&audio_data->amp_dev->kobj,
-			&sec_audio_amp_big_data_attr_group[i]);
-	}
-
-	return 0;
-}
-
-#if IS_ENABLED(CONFIG_OF)
-static const struct of_device_id sec_audio_sysfs_of_match[] = {
-	{ .compatible = "samsung,audio-sysfs", },
-	{},
-};
-MODULE_DEVICE_TABLE(of, sec_audio_sysfs_of_match);
-#endif /* CONFIG_OF */
-
-static struct platform_driver sec_audio_sysfs_driver = {
-	.driver		= {
-		.name	= "sec-audio-sysfs",
-		.owner	= THIS_MODULE,
-		.of_match_table = of_match_ptr(sec_audio_sysfs_of_match),
-	},
-
-	.probe		= sec_audio_sysfs_probe,
-	.remove		= sec_audio_sysfs_remove,
-};
-
-module_platform_driver(sec_audio_sysfs_driver);
-
 static int __init sec_audio_sysfs_init(void)
 {
 	int ret = 0;
-	int i = 0;
 
 	audio_data = kzalloc(sizeof(struct sec_audio_sysfs_data), GFP_KERNEL);
 	if (audio_data == NULL)
@@ -521,7 +292,7 @@ static int __init sec_audio_sysfs_init(void)
 
 	audio_data->jack_dev =
 			device_create(audio_data->audio_class,
-					NULL, EARJACK_DEV_ID, NULL, "earjack");
+					NULL, 0, NULL, "earjack");
 	if (IS_ERR(audio_data->jack_dev)) {
 		pr_err("%s: Failed to create earjack device\n", __func__);
 		ret = PTR_ERR(audio_data->jack_dev);
@@ -537,7 +308,7 @@ static int __init sec_audio_sysfs_init(void)
 
 	audio_data->codec_dev =
 			device_create(audio_data->audio_class,
-					NULL, CODEC_DEV_ID, NULL, "codec");
+					NULL, 1, NULL, "codec");
 	if (IS_ERR(audio_data->codec_dev)) {
 		pr_err("%s: Failed to create codec device\n", __func__);
 		ret = PTR_ERR(audio_data->codec_dev);
@@ -551,45 +322,16 @@ static int __init sec_audio_sysfs_init(void)
 		goto err_codec_device;
 	}
 
-	audio_data->amp_dev =
-			device_create(audio_data->audio_class,
-					NULL, AMP_DEV_ID, NULL, "amp");
-	if (IS_ERR(audio_data->amp_dev)) {
-		pr_err("%s: Failed to create amp device\n", __func__);
-		ret = PTR_ERR(audio_data->amp_dev);
-		goto err_codec_attr;
-	}
+	return 0;
 
-	audio_data->num_amp = 0;
-
-	for (i = 0; i < AMP_ID_MAX; i++) {
-		ret = sysfs_create_group(&audio_data->amp_dev->kobj,
-			&sec_audio_amp_big_data_attr_group[i]);
-		if (ret) {
-			pr_err("%s: Failed to create amp sysfs\n", __func__);
-			goto err_amp_attr;
-		}
-	}
-
-	return ret;
-
-err_amp_attr:
-	while (--i >= 0)
-		sysfs_remove_group(&audio_data->amp_dev->kobj,
-			&sec_audio_amp_big_data_attr_group[i]);
-	device_destroy(audio_data->audio_class, AMP_DEV_ID);
-	audio_data->amp_dev = NULL;
-err_codec_attr:
-	sysfs_remove_group(&audio_data->codec_dev->kobj,
-				&sec_audio_codec_attr_group);
 err_codec_device:
-	device_destroy(audio_data->audio_class, CODEC_DEV_ID);
+	device_destroy(audio_data->audio_class, 1);
 	audio_data->codec_dev = NULL;
 err_jack_attr:
 	sysfs_remove_group(&audio_data->jack_dev->kobj,
 				&sec_audio_jack_attr_group);
 err_jack_device:
-	device_destroy(audio_data->audio_class, EARJACK_DEV_ID);
+	device_destroy(audio_data->audio_class, 0);
 	audio_data->jack_dev = NULL;
 err_class:
 	class_destroy(audio_data->audio_class);
@@ -604,20 +346,16 @@ subsys_initcall(sec_audio_sysfs_init);
 
 static void __exit sec_audio_sysfs_exit(void)
 {
-	if (audio_data->amp_dev) {
-		device_destroy(audio_data->audio_class, AMP_DEV_ID);
-	}
-
 	if (audio_data->codec_dev) {
 		sysfs_remove_group(&audio_data->codec_dev->kobj,
 				&sec_audio_codec_attr_group);
-		device_destroy(audio_data->audio_class, CODEC_DEV_ID);
+		device_destroy(audio_data->audio_class, 1);
 	}
 
 	if (audio_data->jack_dev) {
 		sysfs_remove_group(&audio_data->jack_dev->kobj,
 				&sec_audio_jack_attr_group);
-		device_destroy(audio_data->audio_class, EARJACK_DEV_ID);
+		device_destroy(audio_data->audio_class, 0);
 	}
 
 	if (audio_data->audio_class)

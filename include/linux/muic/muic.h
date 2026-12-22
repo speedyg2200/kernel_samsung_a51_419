@@ -3,7 +3,8 @@
  *
  * header file supporting MUIC common information
  *
- * Copyright (C) 2019 Samsung Electronics
+ * Copyright (C) 2010 Samsung Electronics
+ * Seoyoung Jeong <seo0.jeong@samsung.com>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -41,12 +42,10 @@ enum {
 	MUIC_INTR_ATTACH
 };
 
-#ifndef CONFIG_MUIC_LSI_SOLUTION
- enum muic_op_mode {
-     OPMODE_MUIC = 0<<0,
-     OPMODE_CCIC = 1<<0,
- };
-#endif
+enum muic_op_mode {
+	OPMODE_MUIC = 0<<0,
+	OPMODE_CCIC = 1<<0,
+};
 
 /* MUIC Dock Observer Callback parameter */
 enum {
@@ -78,6 +77,39 @@ enum {
 };
 #endif
 
+enum muic_param_en {
+	MUIC_DISABLE = 0,
+	MUIC_ENABLE
+};
+
+/* MUIC HV State type */
+typedef enum {
+	HV_STATE_INVALID = -1,
+	HV_STATE_IDLE = 0,
+	HV_STATE_DCP_CHARGER = 1,
+	HV_STATE_FAST_CHARGE_ADAPTOR = 2,
+	HV_STATE_FAST_CHARGE_COMMUNICATION = 3,
+	HV_STATE_AFC_5V_CHARGER = 4,
+	HV_STATE_AFC_9V_CHARGER = 5,
+	HV_STATE_QC_CHARGER = 6,
+	HV_STATE_QC_5V_CHARGER = 7,
+	HV_STATE_QC_9V_CHARGER = 8,
+	HV_STATE_MAX_NUM = 9,
+} muic_hv_state_t;
+
+typedef enum {
+	HV_TRANS_INVALID = -1,
+	HV_TRANS_MUIC_DETACH = 0,
+	HV_TRANS_DCP_DETECTED = 1,
+	HV_TRANS_NO_RESPONSE = 2,
+	HV_TRANS_VDNMON_LOW = 3,
+	HV_TRANS_FAST_CHARGE_PING_RESPONSE = 4,
+	HV_TRANS_VBUS_BOOST = 5,
+	HV_TRANS_VBUS_REDUCE = 6,
+	HV_TRANS_FAST_CHARGE_REOPEN = 7,
+	HV_TRANS_MAX_NUM = 8,
+} muic_hv_transaction_t;
+
 /* bootparam SWITCH_SEL */
 enum {
 	SWITCH_SEL_USB_MASK	= 0x1,
@@ -95,13 +127,21 @@ enum {
 typedef enum {
 	ADC_GND			= 0x00,
 	ADC_SEND_END		= 0x01, /* 0x00001 2K ohm */
+	ADC_REMOTE_S1		= 0x02, /* 0x00010 2.604K ohm */
+	ADC_REMOTE_S8		= 0x09, /* 0x01001 12.03K ohm */
+	ADC_BUTTON_VOLDN	= 0x0a, /* 0x01010 14.46K ohm */
+	ADC_BUTTON_VOLUP	= 0x0b, /* 0x01011 17.26K ohm */
 	ADC_REMOTE_S11		= 0x0c, /* 0x01100 20.5K ohm */
 	ADC_REMOTE_S12		= 0x0d, /* 0x01101 24.07K ohm */
 	ADC_RESERVED_VZW	= 0x0e, /* 0x01110 28.7K ohm */
 	ADC_INCOMPATIBLE_VZW	= 0x0f, /* 0x01111 34K ohm */
 	ADC_SMARTDOCK		= 0x10, /* 0x10000 40.2K ohm */
 	ADC_RDU_TA		= 0x10, /* 0x10000 40.2K ohm */
+#ifdef CONFIG_MUIC_KEYBOARD
+	ADC_KEYBOARD		= 0x11, /* 0x10001 49.9K ohm */
+#else
 	ADC_HMT			= 0x11, /* 0x10001 49.9K ohm */
+#endif
 	ADC_AUDIODOCK		= 0x12, /* 0x10010 64.9K ohm */
 	ADC_USB_LANHUB		= 0x13, /* 0x10011 80.07K ohm */
 	ADC_CHARGING_CABLE	= 0x14,	/* 0x10100 102K ohm */
@@ -124,8 +164,6 @@ typedef enum {
 	ADC_DONTCARE		= 0xfe, /* ADC don't care for MHL */
 	ADC_ERROR		= 0xff, /* ADC value read error */
 } muic_adc_t;
-
-#define ADC_WATER_THRESHOLD	ADC_OPEN
 
 /* MUIC attached device type */
 typedef enum {
@@ -185,43 +223,48 @@ typedef enum {
 	ATTACHED_DEV_HV_ID_ERR_UNDEFINED_MUIC,
 	ATTACHED_DEV_HV_ID_ERR_UNSUPPORTED_MUIC,
 	ATTACHED_DEV_HV_ID_ERR_SUPPORTED_MUIC,
-	ATTACHED_DEV_HMT_MUIC,
 
+	ATTACHED_DEV_HMT_MUIC,
 	ATTACHED_DEV_VZW_ACC_MUIC,
 	ATTACHED_DEV_VZW_INCOMPATIBLE_MUIC,
 	ATTACHED_DEV_USB_LANHUB_MUIC,
 	ATTACHED_DEV_TYPE1_CHG_MUIC,
 	ATTACHED_DEV_TYPE2_CHG_MUIC,
+	ATTACHED_DEV_UNSUPPORTED_ID_MUIC,
+	ATTACHED_DEV_UNSUPPORTED_ID_VB_MUIC,
+	ATTACHED_DEV_UNDEFINED_RANGE_MUIC,
+	ATTACHED_DEV_RDU_TA_MUIC,
+
+	ATTACHED_DEV_GAMEPAD_MUIC,
+	ATTACHED_DEV_TIMEOUT_OPEN_MUIC,
+	ATTACHED_DEV_HICCUP_MUIC,
+	ATTACHED_DEV_POGO_DOCK_MUIC,
+	ATTACHED_DEV_POGO_DOCK_5V_MUIC,
+	ATTACHED_DEV_POGO_DOCK_9V_MUIC,
 	ATTACHED_DEV_TYPE3_MUIC,
 	ATTACHED_DEV_TYPE3_MUIC_TA,
 	ATTACHED_DEV_TYPE3_ADAPTER_MUIC,
 	ATTACHED_DEV_TYPE3_CHARGER_MUIC,
-	ATTACHED_DEV_NONE_TYPE3_MUIC,
 
-	ATTACHED_DEV_UNSUPPORTED_ID_MUIC,
-	ATTACHED_DEV_UNSUPPORTED_ID_VB_MUIC,
-	ATTACHED_DEV_TIMEOUT_OPEN_MUIC,
+	ATTACHED_DEV_NONE_TYPE3_MUIC,
 	ATTACHED_DEV_WIRELESS_PAD_MUIC,
+#if defined(CONFIG_SEC_FACTORY)
 	ATTACHED_DEV_CARKIT_MUIC,
+#endif
 	ATTACHED_DEV_POWERPACK_MUIC,
-	ATTACHED_DEV_UNDEFINED_RANGE_MUIC,
-	ATTACHED_DEV_HICCUP_MUIC,
+	ATTACHED_DEV_WATER_MUIC,
 	ATTACHED_DEV_CHK_WATER_REQ,
 	ATTACHED_DEV_CHK_WATER_DRY_REQ,
+	ATTACHED_DEV_EARJACK_MUIC,
+	ATTACHED_DEV_SEND_MUIC,
+	ATTACHED_DEV_VOLDN_MUIC,
 
-	ATTACHED_DEV_GAMEPAD_MUIC = 71,
+	ATTACHED_DEV_VOLUP_MUIC,
 	ATTACHED_DEV_CHECK_OCP,
-	ATTACHED_DEV_RDU_TA_MUIC,
 	ATTACHED_DEV_FACTORY_UART_MUIC,
-#if IS_ENABLED(CONFIG_HV_MUIC_S2MU106_PE)
-	ATTACHED_DEV_PE_CHARGER_PREPARE_MUIC,
-	ATTACHED_DEV_PE_CHARGER_9V_MUIC,
-#endif
-#if IS_ENABLED(CONFIG_HV_MUIC_TURBO_CHARGER)
-	ATTACHED_DEV_TURBO_CHARGER,
-#endif
-#if IS_ENABLED(CONFIG_MUIC_S2MU106_SUPPORT_SPECOUT_CHARGER)
-	ATTACHED_DEV_SPECOUT_CHARGER_MUIC,
+	ATTACHED_DEV_ABNORMAL_OTG_MUIC,
+#if defined(CONFIG_MUIC_KEYBOARD)
+	ATTACHED_DEV_MUIC_KEYBOARD,
 #endif
 	ATTACHED_DEV_UNKNOWN_MUIC,
 	ATTACHED_DEV_NUM,
@@ -237,35 +280,6 @@ typedef enum {
 } muic_silent_change_state_t;
 #endif
 
-#if defined(CONFIG_MUIC_HV)
-/* MUIC HV State type */
-typedef enum {
-	HV_STATE_INVALID = -1,
-	HV_STATE_IDLE = 0,
-	HV_STATE_DCP_CHARGER = 1,
-	HV_STATE_FAST_CHARGE_ADAPTOR = 2,
-	HV_STATE_FAST_CHARGE_COMMUNICATION = 3,
-	HV_STATE_AFC_5V_CHARGER = 4,
-	HV_STATE_AFC_9V_CHARGER = 5,
-	HV_STATE_QC_CHARGER = 6,
-	HV_STATE_QC_5V_CHARGER = 7,
-	HV_STATE_QC_9V_CHARGER = 8,
-	HV_STATE_MAX_NUM = 9,
-} muic_hv_state_t;
-
-typedef enum {
-	HV_TRANS_INVALID = -1,
-	HV_TRANS_MUIC_DETACH = 0,
-	HV_TRANS_DCP_DETECTED = 1,
-	HV_TRANS_NO_RESPONSE = 2,
-	HV_TRANS_VDNMON_LOW = 3,
-	HV_TRANS_FAST_CHARGE_PING_RESPONSE = 4,
-	HV_TRANS_VBUS_BOOST = 5,
-	HV_TRANS_VBUS_REDUCE = 6,
-	HV_TRANS_MAX_NUM = 7,
-} muic_hv_transaction_t;
-#endif
-
 /* muic common callback driver internal data structure
  * that setted at muic-core.c file
  */
@@ -278,6 +292,7 @@ struct muic_platform_data {
 
 	int switch_sel;
 
+	int dcd_count;
 	/* muic current USB/UART path */
 	int usb_path;
 	int uart_path;
@@ -285,27 +300,27 @@ struct muic_platform_data {
 	int gpio_uart_sel;
 	int gpio_usb_sel;
 
+#if defined(CONFIG_MUIC_HV)
+	muic_hv_state_t hv_state;
+#endif
+
 	bool rustproof_on;
 	bool afc_disable;
-	bool is_new_factory;
-	bool dcd_timeout;
-	int afc_disabled_updated;
+	bool afc_limit_voltage;
 
 #ifdef CONFIG_MUIC_HV_FORCE_LIMIT
 	int hv_sel;
 	int silent_chg_change_state;
 #endif
-#ifndef CONFIG_MUIC_LSI_SOLUTION
-	enum muic_op_mode opmode;
-#endif
+
 #ifdef CONFIG_MUIC_SYSFS
-	struct device *switch_device;
+#ifdef CONFIG_TEMP
 	struct mutex sysfs_mutex;
 #endif
-
-#if defined(CONFIG_MUIC_HV)
-	muic_hv_state_t hv_state;
+	struct device *switch_device;
 #endif
+
+	enum muic_op_mode		opmode;
 
 	/* muic current attached device */
 	muic_attached_dev_t	attached_dev;
@@ -316,8 +331,6 @@ struct muic_platform_data {
 	bool is_otg_test;
 
 	bool is_jig_on;
-	bool jig_disable;
-	bool is_factory_uart;
 
 	int vbvolt;
 	int adc;
@@ -329,11 +342,7 @@ struct muic_platform_data {
 	void (*jig_uart_cb)(int jig_state);
 
 	/* muic GPIO control function */
-#if defined(CONFIG_MUIC_LSI_SOLUTION)
-	int (*init_gpio_cb) (void *, int switch_sel);
-#else
-	int (*init_gpio_cb) (int switch_sel);
-#endif
+	int (*init_gpio_cb)(void *, int switch_sel);
 	int (*set_gpio_usb_sel)(int usb_path);
 	int (*set_gpio_uart_sel)(int uart_path);
 	int (*set_safeout)(int safeout_path);
@@ -341,9 +350,12 @@ struct muic_platform_data {
 	/* muic path switch function for rustproof */
 	void (*set_path_switch_suspend)(struct device *dev);
 	void (*set_path_switch_resume)(struct device *dev);
+	int (*set_voltage)(int vol);
+	int (*set_afc)(bool enable);
 
 	/* muic AFC voltage switching function */
 	int (*muic_afc_set_voltage_cb)(int voltage);
+	int (*muic_afc_get_voltage_cb)(void);
 
 	/* muic hv charger disable function */
 	int (*muic_hv_charger_disable_cb)(bool en);
@@ -358,6 +370,7 @@ struct muic_platform_data {
 	void (*init_cable_data_collect_cb)(void);
 };
 
+#if defined(CONFIG_MUIC_S2MU106)
 #define MUIC_PDATA_VOID_FUNC(func, param) \
 {\
 	if (func)	\
@@ -383,14 +396,6 @@ struct muic_platform_data {
 	else	\
 		pr_err("[muic_core] func not defined %s\n", __func__);	\
 }
-
-#define MUIC_IS_ATTACHED(dev) \
-	(((dev != ATTACHED_DEV_UNKNOWN_MUIC) && (dev != ATTACHED_DEV_NONE_MUIC)) ? (1) : (0))
-
-enum muic_param_en {
-	MUIC_DISABLE = 0,
-	MUIC_ENABLE
-};
 
 #ifdef CONFIG_IFCONN_NOTIFIER
 #define MUIC_SEND_NOTI_ATTACH(dev) \
@@ -494,21 +499,31 @@ enum muic_param_en {
 				__func__);	\
 	}	\
 }
+
 #else
 #define MUIC_SEND_NOTI_ATTACH(dev)	\
 		muic_notifier_attach_attached_dev(dev)
+#define MUIC_SEND_NOTI_ATTACH_ALL(dev) \
+		muic_notifier_attach_attached_dev(dev)
 #define MUIC_SEND_NOTI_DETACH(dev) \
+		muic_notifier_detach_attached_dev(dev)
+#define MUIC_SEND_NOTI_DETACH_ALL(dev) \
 		muic_notifier_detach_attached_dev(dev)
 #define MUIC_SEND_NOTI_TO_CCIC_ATTACH(dev) \
 		muic_pdic_notifier_attach_attached_dev(dev)
 #define MUIC_SEND_NOTI_TO_CCIC_DETACH(dev) \
 		muic_pdic_notifier_detach_attached_dev(dev)
+#if defined(CONFIG_MUIC_KEYBOARD)
+#define MUIC_SEND_KEYBOARD_NOTI_ATTACH()	\
+		keyboard_notifier_attach()
+#define MUIC_SEND_KEYBOARD_NOTI_DETACH() \
+		keyboard_notifier_detach()
+#endif
 #endif
 
-int get_switch_sel(void);
-int get_afc_mode(void);
-int get_ccic_info(void);
-void muic_set_hmt_status(int status);
+#define MUIC_IS_ATTACHED(dev) \
+	(((dev != ATTACHED_DEV_UNKNOWN_MUIC) && (dev != ATTACHED_DEV_NONE_MUIC)) ? (1) : (0))
+
 int muic_core_handle_attach(struct muic_platform_data *muic_pdata,
 			muic_attached_dev_t new_dev, int adc, u8 vbvolt);
 int muic_core_handle_detach(struct muic_platform_data *muic_pdata);
@@ -516,17 +531,43 @@ bool muic_core_get_ccic_cable_state(struct muic_platform_data *muic_pdata);
 struct muic_platform_data *muic_core_init(void *drv_data);
 void muic_core_exit(struct muic_platform_data *muic_pdata);
 extern void muic_disable_otg_detect(void);
+#endif /* s2mu004 */
+
 #if defined(CONFIG_MUIC_HV)
 int muic_core_hv_state_manager(struct muic_platform_data *muic_pdata,
 		muic_hv_transaction_t trans);
-void muic_core_hv_init(struct muic_platform_data *muic_pdata);
 bool muic_core_hv_is_hv_dev(struct muic_platform_data *muic_pdata);
+void muic_core_hv_init(struct muic_platform_data *muic_pdata);
 #endif
+
+int get_switch_sel(void);
+int get_afc_mode(void);
+extern void muic_disable_otg_detect(void);
+
+extern int get_ccic_info(void);
+void muic_set_hmt_status(int status);
+extern void muic_send_dock_intent(int type);
 int muic_afc_set_voltage(int voltage);
-extern int muic_hv_charger_disable(bool en);
 int muic_hv_charger_init(void);
 int muic_set_hiccup_mode(int on_off);
+
 #ifdef CONFIG_SEC_FACTORY
 extern void muic_send_attached_muic_cable_intent(int type);
 #endif /* CONFIG_SEC_FACTORY */
+
+#ifdef CONFIG_SWITCH
+extern struct switch_dev switch_dock;
+extern struct switch_dev switch_uart3;
+#ifdef CONFIG_SEC_FACTORY
+extern struct switch_dev switch_attached_muic_cable;
+#endif
+#endif /* CONFIG_SWITCH */
+extern struct muic_platform_data muic_pdata;
+extern int muic_dock_attach_notify(int type, const char *name);
+extern int muic_dock_detach_notify(void);
+extern int muic_handle_cable_data_notification(struct notifier_block *nb,
+				unsigned long action, void *data);
+extern void muic_init_switch_dev_cb(void);
+extern void muic_cleanup_switch_dev_cb(void);
+extern int muic_init_gpio_cb(void *data, int switch_sel);
 #endif /* __MUIC_H__ */

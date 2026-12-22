@@ -66,4 +66,6 @@ ccflags-$(CONFIG_TZDEV) += -I$(srctree)/drivers/misc/tzdev/include
 obj-$(CONFIG_TZDEV)		+= tzdev/
 obj-$(CONFIG_SAMSUNG_TUI)	+= tui/
 
+obj-$(CONFIG_RT_REGMAP)		+= rt-regmap.o
 obj-$(CONFIG_DEV_RIL_BRIDGE) += dev_ril_bridge.o
+obj-y				+= samsung/

@@ -43,7 +43,7 @@ enum cisd_data {
 	CISD_DATA_HIGH_TEMP_SWELLING,
 
 	CISD_DATA_LOW_TEMP_SWELLING,
-	CISD_DATA_WC_HIGH_TEMP_SWELLING,
+	CISD_DATA_SWELLING_CHARGING_COUNT,
 	CISD_DATA_SWELLING_FULL_CNT,
 	CISD_DATA_SWELLING_RECOVERY_CNT,
 	CISD_DATA_AICL_COUNT,
@@ -72,10 +72,10 @@ enum cisd_data {
 	CISD_DATA_VSYS_OVP,
 	CISD_DATA_VBAT_OVP,
 	CISD_DATA_USB_OVERHEAT_RAPID_CHANGE,
-	CISD_DATA_ASOC,
+	CISD_DATA_BUCK_OFF,
 	CISD_DATA_USB_OVERHEAT_ALONE,
 
-	CISD_DATA_CAP_NOM,
+	CISD_DATA_DROP_VALUE,
 
 	CISD_DATA_MAX,
 };
@@ -91,7 +91,7 @@ enum cisd_data_per_day {
 	CISD_DATA_WIRELESS_COUNT_PER_DAY,
 	CISD_DATA_HIGH_TEMP_SWELLING_PER_DAY,
 	CISD_DATA_LOW_TEMP_SWELLING_PER_DAY,
-	CISD_DATA_WC_HIGH_TEMP_SWELLING_PER_DAY,
+	CISD_DATA_SWELLING_CHARGING_COUNT_PER_DAY,
 	CISD_DATA_SWELLING_FULL_CNT_PER_DAY,
 
 	CISD_DATA_SWELLING_RECOVERY_CNT_PER_DAY,
@@ -130,7 +130,6 @@ enum cisd_data_per_day {
 
 enum {
 	WC_DATA_INDEX = 0,
-	WC_UNKNOWN,
 	WC_SNGL_NOBLE,
 	WC_SNGL_VEHICLE,
 	WC_SNGL_MINI,
@@ -145,48 +144,26 @@ enum {
 };
 
 enum {
-	CISD_CABLE_TA = 0,
+	CISD_CABLE_INDEX = 0,
+	CISD_CABLE_TA,
 	CISD_CABLE_AFC,
 	CISD_CABLE_AFC_FAIL,
 	CISD_CABLE_QC,
 	CISD_CABLE_QC_FAIL,
 	CISD_CABLE_PD,
 	CISD_CABLE_PD_HIGH,
-	CISD_CABLE_HV_WC_20,
 
 	CISD_CABLE_TYPE_MAX,
-};
-
-enum {
-	TX_ON = 0,
-	TX_OTHER,
-	TX_GEAR,
-	TX_PHONE,
-	TX_BUDS,
-	TX_DATA_MAX,
-};
-
-enum {
-	EVENT_DC_ERR = 0,
-	EVENT_TA_OCP_DET,
-	EVENT_TA_OCP_ON,
-	EVENT_OVP_POWER,
-	EVENT_OVP_SIGNAL,
-	EVENT_DATA_MAX,
 };
 
 extern const char *cisd_data_str[];
 extern const char *cisd_data_str_d[];
 extern const char *cisd_cable_data_str[];
-extern const char *cisd_tx_data_str[];
-extern const char *cisd_event_data_str[];
 
-#define PAD_INDEX_STRING	"COUNT"
+#define PAD_INDEX_STRING	"INDEX"
+#define PAD_INDEX_VALUE		1
 #define PAD_JSON_STRING		"PAD_0x"
 #define MAX_PAD_ID			0xFF
-#define MAX_CHARGER_POWER	100
-#define POWER_JSON_STRING	"POWER_"
-#define POWER_COUNT_JSON_STRING "COUNT"
 
 struct pad_data {
 	unsigned int id;
@@ -194,14 +171,6 @@ struct pad_data {
 
 	struct pad_data* prev;
 	struct pad_data* next;
-};
-
-struct power_data {
-	unsigned int power;
-	unsigned int count;
-
-	struct power_data* prev;
-	struct power_data* next;
 };
 
 struct cisd {
@@ -212,23 +181,13 @@ struct cisd {
 	unsigned int ab_vbat_check_count;
 	unsigned int max_voltage_thr;
 
-	unsigned int gpio_ovp_power;
-	unsigned int irq_ovp_power;
-	unsigned int gpio_ovp_signal;
-	unsigned int irq_ovp_signal;
-
 	/* Big Data Field */
 	int data[CISD_DATA_MAX_PER_DAY];
 	int cable_data[CISD_CABLE_TYPE_MAX];
-	unsigned int tx_data[TX_DATA_MAX];
-	unsigned int event_data[EVENT_DATA_MAX];
 
 	struct mutex padlock;
-	struct mutex powerlock;
 	struct pad_data* pad_array;
-	struct power_data* power_array;
 	unsigned int pad_count;
-	unsigned int power_count;
 };
 
 extern struct cisd *gcisd;
@@ -253,6 +212,4 @@ static inline void increase_cisd_count(int type)
 void init_cisd_pad_data(struct cisd *cisd);
 void count_cisd_pad_data(struct cisd *cisd, unsigned int pad_id);
 
-void init_cisd_power_data(struct cisd* cisd);
-void count_cisd_power_data(struct cisd* cisd, int power);
 #endif /* __SEC_CISD_H */

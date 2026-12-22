@@ -256,6 +256,7 @@ obj-$(CONFIG_RAVE_SP_CORE)	+= rave-sp.o
 obj-$(CONFIG_MFD_ROHM_BD718XX)	+= rohm-bd718x7.o
 
 obj-$(CONFIG_MFD_S2MPU09)	+= s2mpu09-core.o s2mpu09-irq.o
+obj-$(CONFIG_MFD_SM5713)	+= sm5713_core.o sm5713-irq.o
 obj-$(CONFIG_MFD_S2MPS19)	+= s2mps19_core.o s2mps19_irq.o
 obj-$(CONFIG_MFD_S2MPS20)	+= s2mps20-core.o s2mps20-irq.o
 obj-$(CONFIG_MFD_S2MPS22)	+= s2mps22_core.o s2mps22_irq.o

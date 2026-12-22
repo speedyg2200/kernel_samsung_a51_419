@@ -16,88 +16,25 @@
 #include <linux/io.h>
 
 #include "abox.h"
-#include "abox_util.h"
-#include "abox_qos.h"
 
-static unsigned int MAGIC_OFFSET = 0x500000;
-static const int E9810_INT_FREQ = 178000;
-static const int E9810_INT_FREQ_SPK = 400000;
-static const unsigned int E9810_INT_ID = ABOX_CPU_GEAR_CALL_KERNEL;
-
-static RAW_NOTIFIER_HEAD(abox_call_event_notifier);
-static atomic_t abox_call_noti = ATOMIC_INIT(0);
-
-int register_abox_call_event_notifier(struct notifier_block *nb)
-{
-	if (!nb)
-		return -ENOENT;
-
-	return raw_notifier_chain_register(&abox_call_event_notifier, nb);
-}
-
-void abox_call_notify_event(enum abox_call_event evt, void *data)
-{
-	pr_debug("abox event notify (%d) ++\n", evt);
-	raw_notifier_call_chain(&abox_call_event_notifier, evt, data);
-	pr_debug("abox event notify (%d) --\n", evt);
-}
-
-int abox_vss_notify_call(struct device *dev, struct abox_data *data, int en)
-{
-	static const char cookie[] = "vss_notify_call";
-	int ret = 0;
-
-	dev_dbg(dev, "%s(%d)\n", __func__, en);
-
-	if (en) {
-		if (IS_ENABLED(CONFIG_SOC_EXYNOS9810)) {
-			if (data->sound_type == SOUND_TYPE_SPEAKER)
-				ret = abox_qos_request_int(dev, E9810_INT_ID,
-						E9810_INT_FREQ_SPK, cookie);
-			else
-				ret = abox_qos_request_int(dev, E9810_INT_ID,
-						E9810_INT_FREQ, cookie);
-		} else if (IS_ENABLED(CONFIG_SOC_EXYNOS9830)) {
-			if (atomic_cmpxchg(&abox_call_noti, 0, 1) == 0) {
-				dev_info(dev, "%s en(%d)\n", __func__, en);
-				abox_call_notify_event(ABOX_CALL_EVENT_ON,
-						NULL);
-				abox_set_system_state(data, SYSTEM_CALL, true);
-				data->call_event = ABOX_CALL_EVENT_ON;
-			}
-		}
-	} else {
-		if (IS_ENABLED(CONFIG_SOC_EXYNOS9810)) {
-			ret = abox_qos_request_int(dev, E9810_INT_ID, 0,
-					cookie);
-		} else if (IS_ENABLED(CONFIG_SOC_EXYNOS9830)) {
-			if (atomic_cmpxchg(&abox_call_noti, 1, 0) == 1) {
-				dev_info(dev, "%s en(%d)\n", __func__, en);
-				abox_call_notify_event(ABOX_CALL_EVENT_OFF,
-						NULL);
-				abox_set_system_state(data, SYSTEM_CALL, false);
-				data->call_event = ABOX_CALL_EVENT_OFF;
-			}
-		}
-	}
-
-	return ret;
-}
+static unsigned int VSS_MAGIC_OFFSET = 0x500000;
 
 static int samsung_abox_vss_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
-	struct device_node *np = dev->of_node;
-	void __iomem *magic_addr;
 
-	dev_dbg(dev, "%s\n", __func__);
+	if (IS_ENABLED(CONFIG_SHM_IPC)) {
+		struct device_node *np = dev->of_node;
+		void __iomem *magic_addr;
 
-	of_samsung_property_read_u32(dev, np, "magic-offset", &MAGIC_OFFSET);
-	dev_info(dev, "magic-offset = 0x%08X\n", MAGIC_OFFSET);
-	if (!IS_ERR_OR_NULL(shm_get_vss_region())) {
-		magic_addr = shm_get_vss_region() + MAGIC_OFFSET;
+		dev_dbg(dev, "%s\n", __func__);
+
+		of_property_read_u32(np, "magic_offset", &VSS_MAGIC_OFFSET);
+		dev_info(dev, "magic_offset = 0x%08X\n", VSS_MAGIC_OFFSET);
+		magic_addr = phys_to_virt(shm_get_vss_base() + VSS_MAGIC_OFFSET);
 		writel(0, magic_addr);
-	}
+	} else
+		dev_info(dev, "%s(shm is disabled)\n", __func__);
 
 	return 0;
 }

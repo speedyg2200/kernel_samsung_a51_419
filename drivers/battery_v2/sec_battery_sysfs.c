@@ -11,7 +11,6 @@
  */
 #include "include/sec_battery.h"
 #include "include/sec_battery_sysfs.h"
-#include "include/sec_charging_common.h"
 
 #include <linux/sec_ext.h>
 #include <linux/sec_debug.h>
@@ -44,15 +43,9 @@ static struct device_attribute sec_battery_attrs[] = {
 	SEC_BATTERY_ATTR(chg_temp_adc),
 	SEC_BATTERY_ATTR(slave_chg_temp),
 	SEC_BATTERY_ATTR(slave_chg_temp_adc),
-#if defined(CONFIG_DIRECT_CHARGING)
-	SEC_BATTERY_ATTR(dchg_adc_mode_ctrl),
-	SEC_BATTERY_ATTR(dchg_temp),
-	SEC_BATTERY_ATTR(dchg_temp_adc),
-#endif
+
 	SEC_BATTERY_ATTR(batt_vf_adc),
 	SEC_BATTERY_ATTR(batt_slate_mode),
-	SEC_BATTERY_ATTR(charging_enabled),
-	SEC_BATTERY_ATTR(charge_max_mode),
 
 	SEC_BATTERY_ATTR(batt_lp_charging),
 	SEC_BATTERY_ATTR(siop_activated),
@@ -109,6 +102,7 @@ static struct device_attribute sec_battery_attrs[] = {
 	SEC_BATTERY_ATTR(batt_capacity_max),
 	SEC_BATTERY_ATTR(batt_inbat_voltage),
 	SEC_BATTERY_ATTR(batt_inbat_voltage_ocv),
+	SEC_BATTERY_ATTR(batt_inbat_voltage_adc),
 	SEC_BATTERY_ATTR(check_slave_chg),
 	SEC_BATTERY_ATTR(batt_inbat_wireless_cs100),
 	SEC_BATTERY_ATTR(hmt_ta_connected),
@@ -119,9 +113,13 @@ static struct device_attribute sec_battery_attrs[] = {
 	SEC_BATTERY_ATTR(fg_fullcapnom),
 	SEC_BATTERY_ATTR(battery_cycle),
 	SEC_BATTERY_ATTR(battery_cycle_test),
+#if defined(CONFIG_BATTERY_AGE_FORECAST_DETACHABLE)
+	SEC_BATTERY_ATTR(batt_after_manufactured),
+#endif
 #endif
 	SEC_BATTERY_ATTR(batt_wpc_temp),
 	SEC_BATTERY_ATTR(batt_wpc_temp_adc),
+	SEC_BATTERY_ATTR(mst_switch_test), /* MFC MST switch test */
 #if defined(CONFIG_WIRELESS_FIRMWARE_UPDATE)
 	SEC_BATTERY_ATTR(batt_wireless_firmware_update),
 	SEC_BATTERY_ATTR(otp_firmware_result),
@@ -156,7 +154,6 @@ static struct device_attribute sec_battery_attrs[] = {
 	SEC_BATTERY_ATTR(batt_tune_float_voltage),
 	SEC_BATTERY_ATTR(batt_tune_input_charge_current),
 	SEC_BATTERY_ATTR(batt_tune_fast_charge_current),
-	SEC_BATTERY_ATTR(batt_tune_wireless_vout_current),
 	SEC_BATTERY_ATTR(batt_tune_ui_term_cur_1st),
 	SEC_BATTERY_ATTR(batt_tune_ui_term_cur_2nd),
 	SEC_BATTERY_ATTR(batt_tune_temp_high_normal),
@@ -166,8 +163,6 @@ static struct device_attribute sec_battery_attrs[] = {
 	SEC_BATTERY_ATTR(batt_tune_chg_temp_high),
 	SEC_BATTERY_ATTR(batt_tune_chg_temp_rec),
 	SEC_BATTERY_ATTR(batt_tune_chg_limit_cur),
-	SEC_BATTERY_ATTR(batt_tune_lrp_temp_high_lcdon),
-	SEC_BATTERY_ATTR(batt_tune_lrp_temp_high_lcdoff),
 	SEC_BATTERY_ATTR(batt_tune_coil_temp_high),
 	SEC_BATTERY_ATTR(batt_tune_coil_temp_rec),
 	SEC_BATTERY_ATTR(batt_tune_coil_limit_cur),
@@ -193,14 +188,8 @@ static struct device_attribute sec_battery_attrs[] = {
 	SEC_BATTERY_ATTR(cisd_wire_count),
 	SEC_BATTERY_ATTR(cisd_wc_data),
 	SEC_BATTERY_ATTR(cisd_wc_data_json),
-	SEC_BATTERY_ATTR(cisd_power_data),
-	SEC_BATTERY_ATTR(cisd_power_data_json),
 	SEC_BATTERY_ATTR(cisd_cable_data),
 	SEC_BATTERY_ATTR(cisd_cable_data_json),
-	SEC_BATTERY_ATTR(cisd_tx_data),
-	SEC_BATTERY_ATTR(cisd_tx_data_json),
-	SEC_BATTERY_ATTR(cisd_event_data),
-	SEC_BATTERY_ATTR(cisd_event_data_json),
 	SEC_BATTERY_ATTR(prev_battery_data),
 	SEC_BATTERY_ATTR(prev_battery_info),
 #endif
@@ -221,20 +210,15 @@ static struct device_attribute sec_battery_attrs[] = {
 	SEC_BATTERY_ATTR(wc_duo_rx_power),
 	SEC_BATTERY_ATTR(ext_event),
 	SEC_BATTERY_ATTR(direct_charging_status),
-#if defined(CONFIG_DIRECT_CHARGING)
-	SEC_BATTERY_ATTR(direct_charging_step),
-	SEC_BATTERY_ATTR(direct_charging_iin),
-	SEC_BATTERY_ATTR(direct_charging_chg_status),
-	SEC_BATTERY_ATTR(switch_charging_source),
-#endif
 	SEC_BATTERY_ATTR(charging_type),
-#if defined(CONFIG_SEC_FACTORY)
-	SEC_BATTERY_ATTR(batt_factory_mode),
-#endif
 	SEC_BATTERY_ATTR(boot_completed),
-	SEC_BATTERY_ATTR(pd_disable),
+	SEC_BATTERY_ATTR(factory_mode_relieve),
+	SEC_BATTERY_ATTR(factory_mode_bypass),
+	SEC_BATTERY_ATTR(normal_mode_bypass),
+	SEC_BATTERY_ATTR(factory_voltage_regulation),
+	SEC_BATTERY_ATTR(volt_slope),
+	SEC_BATTERY_ATTR(factory_mode_disable),
 	SEC_BATTERY_ATTR(batt_full_capacity),
-	SEC_BATTERY_ATTR(lrp),
 };
 
 void update_external_temp_table(struct sec_battery_info *battery, int temp[])
@@ -248,6 +232,34 @@ void update_external_temp_table(struct sec_battery_info *battery, int temp[])
 	battery->pdata->temp_low_threshold_lpm = temp[6];
 	battery->pdata->temp_low_recovery_lpm = temp[7];
 
+}
+
+static int sec_bat_get_temperature(struct sec_battery_info *battery,
+			enum sec_battery_adc_channel channel, int thermal_source, int temp_check_type)
+{
+	union power_supply_propval value = {0, };
+
+	/* get battery thm info */
+	switch (thermal_source) {
+	case SEC_BATTERY_THERMAL_SOURCE_FG:
+		psy_do_property(battery->pdata->fuelgauge_name, get,
+			POWER_SUPPLY_PROP_TEMP, value);
+		break;
+	case SEC_BATTERY_THERMAL_SOURCE_CALLBACK:
+		if (battery->pdata->get_temperature_callback)
+			battery->pdata->get_temperature_callback(
+				POWER_SUPPLY_PROP_TEMP, &value);
+		break;
+	case SEC_BATTERY_THERMAL_SOURCE_ADC:
+		if (!sec_bat_get_value_by_adc(battery, channel,
+			&value, temp_check_type))
+			value.intval = 0;
+		break;
+	default:
+		break;
+	}
+
+	return value.intval;
 }
 
 ssize_t sec_bat_show_attrs(struct device *dev,
@@ -305,36 +317,13 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		break;
 	case BATT_CURRENT_UA_NOW:
 		{
-			union power_supply_propval vin = {0, },
-				iin = {0, }, isys = {0, };
-
 			value.intval = SEC_BATTERY_CURRENT_UA;
 			psy_do_property(battery->pdata->fuelgauge_name, get,
 				POWER_SUPPLY_PROP_CURRENT_NOW, value);
-			if (!is_nocharge_type(battery->cable_type)) {
-				if (is_pd_apdo_wire_type(battery->cable_type)) {
-					vin.intval = SEC_BATTERY_VIN_MA;
-					psy_do_property(battery->pdata->charger_name, get,
-						POWER_SUPPLY_EXT_PROP_MEASURE_INPUT, vin);
-					iin.intval = SEC_BATTERY_IIN_MA;
-					psy_do_property(battery->pdata->charger_name, get,
-						POWER_SUPPLY_EXT_PROP_MEASURE_INPUT, iin);
-				} else {
-					vin.intval = SEC_BATTERY_VBYP;
-					psy_do_property(battery->pdata->fuelgauge_name, get,
-						POWER_SUPPLY_EXT_PROP_MEASURE_INPUT, vin);
-
-					iin.intval = SEC_BATTERY_IIN_MA;
-					psy_do_property(battery->pdata->fuelgauge_name, get,
-						POWER_SUPPLY_EXT_PROP_MEASURE_INPUT, iin);
-				}
-				isys.intval = SEC_BATTERY_ISYS_MA;
-				psy_do_property(battery->pdata->fuelgauge_name, get,
-					POWER_SUPPLY_EXT_PROP_MEASURE_SYS, isys);
-			}
-			pr_err("%s: batt_current_ua_now - Input(%dmV, %dmA), Output(%dmA), ISys(%dmA) \n",
-					__func__, vin.intval, iin.intval, value.intval, isys.intval);
-
+#if defined(CONFIG_SEC_FACTORY)
+			pr_err("%s: batt_current_ua_now (%d)\n",
+					__func__, value.intval);
+#endif
 			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				value.intval);
 		}
@@ -412,14 +401,9 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 	case BATT_TEMP_ADC_AVER:
 		break;
 	case USB_TEMP:
-		if (sec_bat_get_value_by_adc(battery,
-				SEC_BAT_ADC_CHANNEL_USB_TEMP, &value, battery->pdata->usb_temp_check_type)) {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-				       value.intval);
-		} else {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-				       0);
-		}
+		value.intval = sec_bat_get_temperature(battery, SEC_BAT_ADC_CHANNEL_USB_TEMP,
+			battery->pdata->usb_thermal_source, battery->pdata->usb_temp_check_type);
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", value.intval);
 		break;
 	case USB_TEMP_ADC:
 		if (battery->pdata->usb_thermal_source) {
@@ -431,14 +415,9 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		}
 		break;
 	case CHG_TEMP:
-		if (sec_bat_get_value_by_adc(battery,
-			SEC_BAT_ADC_CHANNEL_CHG_TEMP, &value, battery->pdata->chg_temp_check_type)) {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-				       value.intval);
-		} else {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-				       0);
-		}
+		value.intval = sec_bat_get_temperature(battery, SEC_BAT_ADC_CHANNEL_CHG_TEMP,
+			battery->pdata->chg_thermal_source, battery->pdata->chg_temp_check_type);
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", value.intval);
 		break;
 	case CHG_TEMP_ADC:
 		if (battery->pdata->chg_thermal_source) {
@@ -450,14 +429,9 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		}
 		break;
 	case SLAVE_CHG_TEMP:
-		if (sec_bat_get_value_by_adc(battery,
-			SEC_BAT_ADC_CHANNEL_SLAVE_CHG_TEMP, &value , battery->pdata->slave_chg_temp_check_type)) {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-					   value.intval);
-		} else {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-					   0);
-		}
+		value.intval = sec_bat_get_temperature(battery, SEC_BAT_ADC_CHANNEL_SLAVE_CHG_TEMP,
+			battery->pdata->slave_thermal_source, battery->pdata->slave_chg_temp_check_type);
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", value.intval);
 		break;
 	case SLAVE_CHG_TEMP_ADC:
 		if (battery->pdata->slave_thermal_source) {
@@ -468,46 +442,19 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 					   0);
 		}
 		break;
-#if defined(CONFIG_DIRECT_CHARGING)
-	case DCHG_ADC_MODE_CTRL:
-		break;
-	case DCHG_TEMP:
-		{
-			psy_do_property(battery->pdata->charger_name, get,
-				POWER_SUPPLY_PROP_TEMP, value);
-			battery->dchg_temp = sec_bat_get_direct_chg_temp_adc(battery,
-						value.intval, battery->pdata->adc_check_count);
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-					battery->dchg_temp);
-		}
-		break;
-	case DCHG_TEMP_ADC:
-		{
-			psy_do_property(battery->pdata->charger_name, get,
-				POWER_SUPPLY_PROP_TEMP, value);
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-				value.intval);
-		}
-		break;
-#endif
 	case BATT_VF_ADC:
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
+			battery->check_adc_value);
 		break;
 	case BATT_SLATE_MODE:
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 			is_slate_mode(battery));
 		break;
-	case CHARGING_ENABLED:
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-			battery->charging_enabled);
-		break;
-	case CHARGE_MAX_MODE:
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-			battery->charge_max_mode ? 1 : 0);
-		break;
 
 	case BATT_LP_CHARGING:
 		if (lpcharge) {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", lpcharge ? 1 : 0);
+			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
+				       lpcharge ? 1 : 0);
 		}
 		break;
 	case SIOP_ACTIVATED:
@@ -617,33 +564,26 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 	case HV_CHARGER_STATUS:
 		{
 			int check_val = 0;
-			if(is_wireless_type(battery->cable_type)) {
-				check_val = 0;
-			} else {
-				if (is_pd_wire_type(battery->cable_type) &&
-				battery->pd_max_charge_power >= HV_CHARGER_STATUS_STANDARD4)
-					check_val = SFC_45W;
-				else if (is_pd_wire_type(battery->cable_type) &&
-					battery->pd_max_charge_power >= HV_CHARGER_STATUS_STANDARD3)
-					check_val = SFC_25W;
-				else if (is_hv_wire_12v_type(battery->cable_type) ||
-					battery->max_charge_power >= HV_CHARGER_STATUS_STANDARD2) /* 20000mW */
-					check_val = AFC_12V_OR_20W;
-				else if (is_hv_wire_type(battery->cable_type) ||
-					(is_pd_wire_type(battery->cable_type) &&
-					battery->pd_max_charge_power >= HV_CHARGER_STATUS_STANDARD1 &&
-					battery->hv_pdo) ||
-					battery->wire_status == SEC_BATTERY_CABLE_PREPARE_TA ||
-					battery->max_charge_power >= HV_CHARGER_STATUS_STANDARD1) /* 12000mW */
-					check_val = AFC_9V_OR_15W;
+
+			if (is_hv_wire_12v_type(battery->cable_type) ||
+				battery->max_charge_power >= HV_CHARGER_STATUS_STANDARD2) {
+				check_val = 2;
+			} else if (is_hv_wire_type(battery->cable_type) ||
+				(is_pd_wire_type(battery->cable_type) &&
+				battery->pd_max_charge_power >= HV_CHARGER_STATUS_STANDARD1 &&
+				battery->pdic_info.sink_status.available_pdo_num > 1) ||
+				battery->wire_status == SEC_BATTERY_CABLE_PREPARE_TA ||
+				battery->max_charge_power >= HV_CHARGER_STATUS_STANDARD1) {
+				check_val = 1;
 			}
-                        pr_info("%s : HV_CHARGER_STATUS(%d) pd max charge power(%d)\n", __func__, check_val, battery->pd_max_charge_power);
+
 			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", check_val);
 		}
 		break;
 	case HV_WC_CHARGER_STATUS:
 		{
 			int check_val = 0;
+
 			if(is_nv_wireless_type(battery->cable_type))
 				check_val = 0;
 			else {
@@ -752,18 +692,22 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 	case BATT_INBAT_VOLTAGE_OCV:
 		if(battery->pdata->support_fgsrc_change == true) {
 			int j, k, ocv, ocv_data[10];
-			value.intval = 0;
+			value.intval = SEC_BAT_INBAT_FGSRC_SWITCHING_VBAT;
 			psy_do_property(battery->pdata->fgsrc_switch_name, set,
-					POWER_SUPPLY_PROP_ENERGY_NOW, value);
+					POWER_SUPPLY_EXT_PROP_FGSRC_SWITCHING, value);
 			for (j = 0; j < 10; j++) {
 				msleep(175);
 				psy_do_property(battery->pdata->fuelgauge_name, get,
-						POWER_SUPPLY_PROP_VOLTAGE_NOW, value);
+					POWER_SUPPLY_PROP_VOLTAGE_NOW, value);
 				ocv_data[j] = value.intval;
 			}
-			value.intval = 1;
-			psy_do_property(battery->pdata->fgsrc_switch_name, set,
-					POWER_SUPPLY_PROP_ENERGY_NOW, value);
+
+			if (battery->is_jig_on || battery->factory_mode || factory_mode) {
+				value.intval = SEC_BAT_INBAT_FGSRC_SWITCHING_VSYS;
+				psy_do_property(battery->pdata->fgsrc_switch_name, set,
+						POWER_SUPPLY_EXT_PROP_FGSRC_SWITCHING, value);
+			}
+
 			for (j = 1; j < 10; j++) {
 				ocv = ocv_data[j];
 				k = j;
@@ -773,17 +717,29 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 				}
 				ocv_data[k] = ocv;
 			}
+
+			for (j = 0; j < 10; j++)
+				pr_debug("%s: %d\n", __func__, ocv_data[j]);
+
 			ocv = 0;
 			for (j = 2; j < 8; j++) {
 				ocv += ocv_data[j];
 			}
 			ret = ocv / 6;
 		} else {
-			ret = sec_bat_get_adc_data(battery,
-			SEC_BAT_ADC_CHANNEL_INBAT_VOLTAGE,
-			battery->pdata->adc_check_count);
+			/* run twice */
+			ret = (sec_bat_get_inbat_vol_by_adc(battery) +
+					sec_bat_get_inbat_vol_by_adc(battery)) / 2;
 		}
 		dev_info(battery->dev, "in-battery voltage ocv(%d)\n", ret);
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
+				ret);
+		break;
+	case BATT_INBAT_VOLTAGE_ADC:
+		/* run twice */
+		ret = (sec_bat_get_inbat_vol_by_adc(battery) +\
+			sec_bat_get_inbat_vol_by_adc(battery)) / 2;
+		dev_info(battery->dev, "in-battery voltage adc(%d)\n", ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
@@ -792,7 +748,7 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 			POWER_SUPPLY_EXT_PROP_CHECK_SLAVE_I2C, value);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				value.intval);
-		pr_info("%s : CHECK_SLAVE_CHG=%d\n",__func__,value.intval);
+		pr_debug("%s : CHECK_SLAVE_CHG=%d\n",__func__,value.intval);
 		break;
 	case BATT_INBAT_WIRELESS_CS100:
 		psy_do_property(battery->pdata->wireless_charger_name, get,
@@ -822,23 +778,23 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", value.intval);
 		break;
 	case FG_FULL_VOLTAGE:
-	{
-		int recharging_voltage = battery->pdata->recharge_condition_vcell;
+          {
+            int recharging_voltage = battery->pdata->recharge_condition_vcell;
 
-		if (battery->current_event & SEC_BAT_CURRENT_EVENT_HIGH_TEMP_SWELLING)
-			recharging_voltage = battery->pdata->swelling_high_rechg_voltage;
-		else if (battery->current_event & SEC_BAT_CURRENT_EVENT_LOW_TEMP_MODE)
-			/* float voltage - 150mV */
-			recharging_voltage =\
-				(battery->pdata->chg_float_voltage /\
-				battery->pdata->chg_float_voltage_conv) - battery->pdata->swelling_low_rechg_thr;
+            if (battery->current_event & SEC_BAT_CURRENT_EVENT_HIGH_TEMP_SWELLING) {
+              recharging_voltage = battery->pdata->swelling_high_rechg_voltage;
+            } else if (battery->current_event & SEC_BAT_CURRENT_EVENT_LOW_TEMP_MODE) {
+              /* float voltage - 150mV */
+              recharging_voltage = (battery->pdata->chg_float_voltage / battery->pdata->chg_float_voltage_conv) \
+                                   - 150;
+            }
 
 		psy_do_property(battery->pdata->charger_name, get,
 			POWER_SUPPLY_PROP_VOLTAGE_MAX, value);		
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d %d\n",
 			value.intval, recharging_voltage);
-	}
 		break;
+          }
 	case FG_FULLCAPNOM:
 		value.intval =
 			SEC_BATTERY_CAPACITY_AGEDCELL;
@@ -846,21 +802,25 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 			POWER_SUPPLY_PROP_ENERGY_NOW, value);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", value.intval);
 		break;
+#if defined(CONFIG_BATTERY_AGE_FORECAST_DETACHABLE)
+	case BATT_AFTER_MANUFACTURED:
+#if defined(CONFIG_ENG_BATTERY_CONCEPT) || defined(CONFIG_SEC_FACTORY)
+	case BATTERY_CYCLE:
+#endif
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", battery->batt_cycle);
+		break;	
+#else
 	case BATTERY_CYCLE:
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", battery->batt_cycle);
 		break;
+#endif
 	case BATTERY_CYCLE_TEST:
 		break;
 #endif
 	case BATT_WPC_TEMP:
-		if (sec_bat_get_value_by_adc(battery,
-			SEC_BAT_ADC_CHANNEL_WPC_TEMP, &value, battery->pdata->wpc_temp_check_type)) {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-				value.intval);
-		} else {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-				0);
-		}
+		value.intval = sec_bat_get_temperature(battery, SEC_BAT_ADC_CHANNEL_WPC_TEMP,
+			battery->pdata->wpc_thermal_source, battery->pdata->wpc_temp_check_type);
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", value.intval);
 		break;
 	case BATT_WPC_TEMP_ADC:
 		if (battery->pdata->wpc_thermal_source) {
@@ -871,12 +831,19 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 				0);
 		}
 		break;
+	case BATT_WIRELESS_MST_SWITCH_TEST:
+		value.intval = SEC_WIRELESS_MST_SWITCH_VERIFY;
+		psy_do_property(battery->pdata->wireless_charger_name, get,
+			POWER_SUPPLY_PROP_MANUFACTURER, value);
+		pr_debug("%s MST switch verify. result: %x\n", __func__, value.intval);
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%x\n", value.intval);
+		break;
 #if defined(CONFIG_WIRELESS_FIRMWARE_UPDATE)
 	case BATT_WIRELESS_FIRMWARE_UPDATE:
 		value.intval = SEC_WIRELESS_OTP_FIRM_VERIFY;
 		psy_do_property(battery->pdata->wireless_charger_name, get,
 			POWER_SUPPLY_PROP_MANUFACTURER, value);
-		pr_info("%s RX firmware verify. result: %d\n", __func__, value.intval);
+		pr_debug("%s RX firmware verify. result: %d\n", __func__, value.intval);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", value.intval);
 		break;
 	case OTP_FIRMWARE_RESULT:
@@ -890,6 +857,7 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		psy_do_property(battery->pdata->wireless_charger_name, get,
 			POWER_SUPPLY_PROP_MANUFACTURER, value);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "0x%x ", value.intval);
+
 		value.intval = SEC_WIRELESS_IC_REVISION;
 		psy_do_property(battery->pdata->wireless_charger_name, get,
 			POWER_SUPPLY_PROP_MANUFACTURER, value);
@@ -911,6 +879,7 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		value.intval = SEC_WIRELESS_OTP_FIRM_VER;
 		psy_do_property(battery->pdata->wireless_charger_name, get,
 			POWER_SUPPLY_PROP_MANUFACTURER, value);
+
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%x\n", value.intval);
 		break;
 	case TX_FIRMWARE_RESULT:
@@ -923,12 +892,14 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		value.intval = SEC_WIRELESS_TX_FIRM_VER;
 		psy_do_property(battery->pdata->wireless_charger_name, get,
 			POWER_SUPPLY_PROP_MANUFACTURER, value);
+
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%x\n", value.intval);
 		break;
 	case BATT_TX_STATUS:
 		value.intval = SEC_TX_FIRMWARE;
 		psy_do_property(battery->pdata->wireless_charger_name, get,
 			POWER_SUPPLY_PROP_MANUFACTURER, value);
+
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%x\n", value.intval);
 		break;
 #endif
@@ -944,12 +915,12 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		break;
 
 	case WC_TX_EN:
-		pr_info("%s wc tx eanble(%d)",__func__, battery->wc_tx_enable);
+		pr_debug("%s wc tx eanble(%d)",__func__, battery->wc_tx_enable);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				battery->wc_tx_enable);
 		break;
 	case WC_TX_VOUT:
-		pr_info("%s wc tx vout(%d)",__func__, battery->wc_tx_vout);
+		pr_debug("%s wc tx vout(%d)",__func__, battery->wc_tx_vout);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				battery->wc_tx_vout);
 		break;
@@ -965,7 +936,7 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		psy_do_property(battery->pdata->wireless_charger_name, get,
 			POWER_SUPPLY_EXT_PROP_WIRELESS_TX_ID, value);
 
-		pr_info("%s TX ID (%d)",__func__, value.intval);
+		pr_debug("%s TX ID (%d)",__func__, value.intval);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", value.intval);
 		break;
 	case WC_OP_FREQ:
@@ -985,11 +956,11 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 			value.intval);
 		break;
 	case WC_RX_CONNECTED:
-		pr_info("%s RX Connected (%d)",__func__, battery->wc_rx_connected);
+		pr_debug("%s RX Connected (%d)",__func__, battery->wc_rx_connected);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", battery->wc_rx_connected);
 		break;
 	case WC_RX_CONNECTED_DEV:
-		pr_info("%s RX Type (%d)",__func__, battery->wc_rx_type);
+		pr_debug("%s RX Type (%d)",__func__, battery->wc_rx_type);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", battery->wc_rx_type);
 		break;
 	case WC_TX_MFC_VIN_FROM_UNO:
@@ -1020,7 +991,7 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 #endif
 	case WC_TX_STOP_CAPACITY:
 		ret = battery->pdata->tx_stop_capacity;
-		pr_info("%s tx stop capacity = %d%%", __func__, ret);
+		pr_debug("%s tx stop capacity = %d%%", __func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 			ret);
 		break;
@@ -1029,135 +1000,75 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 #if defined(CONFIG_ENG_BATTERY_CONCEPT)
 	case BATT_TUNE_FLOAT_VOLTAGE:
 		ret = battery->pdata->chg_float_voltage;
-		pr_info("%s float voltage = %d mA",__func__, ret);
+		pr_debug("%s float voltage = %d mA",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_INPUT_CHARGE_CURRENT:
 		ret = battery->pdata->charging_current[i].input_current_limit;
-		pr_info("%s input charge current = %d mA",__func__, ret);
+		pr_debug("%s input charge current = %d mA",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_FAST_CHARGE_CURRENT:
 		ret = battery->pdata->charging_current[i].fast_charging_current;
-		pr_info("%s fast charge current = %d mA",__func__, ret);
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-				ret);
-		break;
-	case BATT_TUNE_WIRELESS_VOUT_CURRENT:
-		ret = battery->pdata->wireless_power_info[i].vout;
-		pr_info("%s vout(%d) input_current(%d)",__func__, ret, 
-			battery->pdata->wireless_power_info[i].input_current_limit);
-	
+		pr_debug("%s fast charge current = %d mA",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_UI_TERM_CURRENT_1ST:
 		ret = battery->pdata->full_check_current_1st;
-		pr_info("%s ui term current = %d mA",__func__, ret);
+		pr_debug("%s ui term current = %d mA",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_UI_TERM_CURRENT_2ND:
 		ret = battery->pdata->full_check_current_2nd;
-		pr_info("%s ui term current = %d mA",__func__, ret);
+		pr_debug("%s ui term current = %d mA",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_TEMP_HIGH_NORMAL:
 		ret = battery->pdata->temp_high_threshold_normal;
-		pr_info("%s temp high normal block	= %d ",__func__, ret);
+		pr_debug("%s temp high normal block	= %d ",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_TEMP_HIGH_REC_NORMAL:
 		ret = battery->pdata->temp_high_recovery_normal;
-		pr_info("%s temp high normal recover  = %d ",__func__, ret);
+		pr_debug("%s temp high normal recover  = %d ",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_TEMP_LOW_NORMAL:
 		ret = battery->pdata->temp_low_threshold_normal;
-		pr_info("%s temp low normal block  = %d ",__func__, ret);
+		pr_debug("%s temp low normal block  = %d ",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_TEMP_LOW_REC_NORMAL:
 		ret = battery->pdata->temp_low_recovery_normal;
-		pr_info("%s temp low normal recover  = %d ",__func__, ret);
+		pr_debug("%s temp low normal recover  = %d ",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_CHG_TEMP_HIGH:
 		ret = battery->pdata->chg_high_temp;
-		pr_info("%s chg_high_temp = %d ",__func__, ret);
+		pr_debug("%s chg_high_temp = %d ",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_CHG_TEMP_REC:
 		ret = battery->pdata->chg_high_temp_recovery;
-		pr_info("%s chg_high_temp_recovery	= %d ",__func__, ret);
+		pr_debug("%s chg_high_temp_recovery	= %d ",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
 		break;
 	case BATT_TUNE_CHG_LIMMIT_CUR:
 		ret = battery->pdata->chg_charging_limit_current;
-		pr_info("%s chg_charging_limit_current = %d ",__func__, ret);
+		pr_debug("%s chg_charging_limit_current = %d ",__func__, ret);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				ret);
-		break;
-	case BATT_TUNE_LRP_TEMP_HIGH_LCDON:
-		{
-			char temp_buf[1024] = {0,};
-			int j = 0;
-			int size = 0;
-
-			snprintf(temp_buf, sizeof(temp_buf), "%d %d %d %d\n",
-				battery->pdata->lrp_temp[LRP_NORMAL].trig[ST2][LCD_ON],
-				battery->pdata->lrp_temp[LRP_NORMAL].recov[ST2][LCD_ON],
-				battery->pdata->lrp_temp[LRP_NORMAL].trig[ST1][LCD_ON],
-				battery->pdata->lrp_temp[LRP_NORMAL].recov[ST1][LCD_ON]);
-			size = sizeof(temp_buf) - strlen(temp_buf);
-
-			for (j = LRP_NORMAL + 1; j < LRP_MAX; j++) {
-				snprintf(temp_buf+strlen(temp_buf),
-					size, "%d %d %d %d\n",
-								battery->pdata->lrp_temp[j].trig[ST2][LCD_ON],
-								battery->pdata->lrp_temp[j].recov[ST2][LCD_ON],
-								battery->pdata->lrp_temp[j].trig[ST1][LCD_ON],
-								battery->pdata->lrp_temp[j].recov[ST1][LCD_ON]);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
-		}
-		break;
-	case BATT_TUNE_LRP_TEMP_HIGH_LCDOFF:
-		{
-			char temp_buf[1024] = {0,};
-			int j = 0;
-			int size = 0;
-
-			snprintf(temp_buf, sizeof(temp_buf), "%d %d %d %d\n",
-				battery->pdata->lrp_temp[LRP_NORMAL].trig[ST2][LCD_OFF],
-				battery->pdata->lrp_temp[LRP_NORMAL].recov[ST2][LCD_OFF],
-				battery->pdata->lrp_temp[LRP_NORMAL].trig[ST1][LCD_OFF],
-				battery->pdata->lrp_temp[LRP_NORMAL].recov[ST1][LCD_OFF]);
-			size = sizeof(temp_buf) - strlen(temp_buf);
-
-			for (j = LRP_NORMAL + 1; j < LRP_MAX; j++) {
-				snprintf(temp_buf+strlen(temp_buf),
-					size, "%d %d %d %d\n",
-								battery->pdata->lrp_temp[j].trig[ST2][LCD_OFF],
-								battery->pdata->lrp_temp[j].recov[ST2][LCD_OFF],
-								battery->pdata->lrp_temp[j].trig[ST1][LCD_OFF],
-								battery->pdata->lrp_temp[j].recov[ST1][LCD_OFF]);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
-		}
 		break;
 	case BATT_TUNE_COIL_TEMP_HIGH:
 		break;
@@ -1189,10 +1100,6 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 	case BATT_TX_EVENT:
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				battery->tx_event);
-		if (battery->tx_event & BATT_TX_EVENT_WIRELESS_TX_ERR) {
-			/* clear tx all event */
-			sec_bat_set_tx_event(battery, 0, BATT_TX_EVENT_WIRELESS_ALL_MASK);
-		}
 		break;
 	case BATT_EXT_DEV_CHG:
 		break;
@@ -1212,7 +1119,7 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		value.intval = battery->pdic_ps_rdy;
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				value.intval);
-		pr_info("%s : CHECK_PS_READY=%d\n",__func__,value.intval);
+		pr_debug("%s : CHECK_PS_READY=%d\n",__func__,value.intval);
 #endif
 		break;
 	case BATT_CHIP_ID:
@@ -1228,7 +1135,7 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 			psy_do_property(battery->pdata->fuelgauge_name, get,
 				POWER_SUPPLY_EXT_PROP_ERROR_CAUSE, value);
 			error_cause |= value.intval;
-			pr_info("%s: ERROR_CAUSE = 0x%X ",__func__, error_cause);
+			pr_debug("%s: ERROR_CAUSE = 0x%X ",__func__, error_cause);
 			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 				error_cause);
 		}
@@ -1345,87 +1252,35 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 	case CISD_WC_DATA:
 		{
 			struct cisd *pcisd = &battery->cisd;
-			struct pad_data *pad_data = NULL;
+			struct pad_data *pad_data = pcisd->pad_array;
 			char temp_buf[1024] = {0,};
-			int j = 0, size = 1024;
+			int j = 0;
 
-			mutex_lock(&pcisd->padlock);
-			pad_data = pcisd->pad_array;
-			snprintf(temp_buf, size, "%d", pcisd->pad_count);
+			sprintf(temp_buf+strlen(temp_buf), "%d %d",
+				PAD_INDEX_VALUE, pcisd->pad_count);
 			while ((pad_data != NULL) && ((pad_data = pad_data->next) != NULL) &&
-					(pad_data->id < MAX_PAD_ID) && (j++ < pcisd->pad_count)) {
-				snprintf(temp_buf+strlen(temp_buf), size, " 0x%02x:%d", pad_data->id, pad_data->count);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-			mutex_unlock(&pcisd->padlock);
+					(pad_data->id < MAX_PAD_ID) && (j++ < pcisd->pad_count))
+				sprintf(temp_buf+strlen(temp_buf), " 0x%02x:%d", pad_data->id, pad_data->count);
 			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
 		}
 		break;
 	case CISD_WC_DATA_JSON:
 		{
 			struct cisd *pcisd = &battery->cisd;
-			struct pad_data *pad_data = NULL;
+			struct pad_data *pad_data = pcisd->pad_array;
 			char temp_buf[1024] = {0,};
-			int j = 0, size = 1024;
+			int j = 0;
 
-			mutex_lock(&pcisd->padlock);
-			pad_data = pcisd->pad_array;
-			snprintf(temp_buf+strlen(temp_buf), size, "\"%s\":\"%d\"",
-				PAD_INDEX_STRING, pcisd->pad_count);
+			sprintf(temp_buf+strlen(temp_buf), "\"%s\":\"%d\"",
+					PAD_INDEX_STRING, PAD_INDEX_VALUE);
 			while ((pad_data != NULL) && ((pad_data = pad_data->next) != NULL) &&
-					(pad_data->id < MAX_PAD_ID) && (j++ < pcisd->pad_count)) {
-				snprintf(temp_buf+strlen(temp_buf), size, ",\"%s%02x\":\"%d\"",
+					(pad_data->id < MAX_PAD_ID) && (j++ < pcisd->pad_count))
+				sprintf(temp_buf+strlen(temp_buf), ",\"%s%02x\":\"%d\"",
 					PAD_JSON_STRING, pad_data->id, pad_data->count);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-			mutex_unlock(&pcisd->padlock);
 			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
 		}
 		break;
-	case CISD_POWER_DATA:
-		{
-			struct cisd *pcisd = &battery->cisd;
-			struct power_data *power_data = NULL;
-			char temp_buf[1024] = {0,};
-			int j = 0, size = 1024;
 
-			mutex_lock(&pcisd->powerlock);
-			power_data = pcisd->power_array;
-			snprintf(temp_buf+strlen(temp_buf), size, "%d", pcisd->power_count);
-			while ((power_data != NULL) && ((power_data = power_data->next) != NULL) &&
-					(power_data->power < MAX_CHARGER_POWER) && (j++ < pcisd->power_count)) {
-				snprintf(temp_buf+strlen(temp_buf), size, " %d:%d", power_data->power, power_data->count);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-			mutex_unlock(&pcisd->powerlock);
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
-		}
-		break;
-	case CISD_POWER_DATA_JSON:
-		{
-			struct cisd *pcisd = &battery->cisd;
-			struct power_data *power_data = NULL;
-			char temp_buf[1024] = {0,};
-			int j = 0, size = 1024;
-
-			mutex_lock(&pcisd->powerlock);
-			power_data = pcisd->power_array;
-			snprintf(temp_buf+strlen(temp_buf), size, "\"%s\":\"%d\"",
-				POWER_COUNT_JSON_STRING, pcisd->power_count);
-			while ((power_data != NULL) && ((power_data = power_data->next) != NULL) &&
-					(power_data->power < MAX_CHARGER_POWER) && (j++ < pcisd->power_count)) {
-				snprintf(temp_buf+strlen(temp_buf), size, ",\"%s%d\":\"%d\"",
-					POWER_JSON_STRING, power_data->power, power_data->count);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-			mutex_unlock(&pcisd->powerlock);
-
-			/* clear daily power data */
-			init_cisd_power_data(&battery->cisd);
-
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
-		}
-		break;
 	case CISD_CABLE_DATA:
 		{
 			struct cisd *pcisd = &battery->cisd;
@@ -1433,10 +1288,10 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 			int j = 0;
 			int size = 0;
 
-			snprintf(temp_buf, sizeof(temp_buf), "%d", pcisd->cable_data[CISD_CABLE_TA]);
+			snprintf(temp_buf, sizeof(temp_buf), "%d", pcisd->cable_data[CISD_CABLE_INDEX]);
 			size = sizeof(temp_buf) - strlen(temp_buf);
 
-			for (j = CISD_CABLE_TA + 1; j < CISD_CABLE_TYPE_MAX; j++) {
+			for (j = CISD_CABLE_INDEX + 1; j < CISD_CABLE_TYPE_MAX; j++) {
 				snprintf(temp_buf+strlen(temp_buf), size, " %d", pcisd->cable_data[j]);
 				size = sizeof(temp_buf) - strlen(temp_buf);
 			}
@@ -1453,104 +1308,23 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 			int size = 0;
 
 			snprintf(temp_buf, sizeof(temp_buf), "\"%s\":\"%d\"",
-				cisd_cable_data_str[CISD_CABLE_TA], pcisd->cable_data[CISD_CABLE_TA]);
+				cisd_cable_data_str[CISD_CABLE_INDEX], pcisd->cable_data[CISD_CABLE_INDEX]);
 			size = sizeof(temp_buf) - strlen(temp_buf);
 
-			for (j = CISD_CABLE_TA + 1; j < CISD_CABLE_TYPE_MAX; j++) {
+			for (j = CISD_CABLE_INDEX + 1; j < CISD_CABLE_TYPE_MAX; j++) {
 				snprintf(temp_buf+strlen(temp_buf), size, ",\"%s\":\"%d\"",
 					cisd_cable_data_str[j], pcisd->cable_data[j]);
 				size = sizeof(temp_buf) - strlen(temp_buf);
 			}
 
 			/* Clear Daily Cable Data */
-			for (j = CISD_CABLE_TA; j < CISD_CABLE_TYPE_MAX; j++)
+			for (j = CISD_CABLE_INDEX; j < CISD_CABLE_TYPE_MAX; j++)
 				pcisd->cable_data[j] = 0;
 
 			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
 		}
 		break;
-	case CISD_TX_DATA:
-		{
-			struct cisd *pcisd = &battery->cisd;
-			char temp_buf[1024] = {0,};
-			int j = 0;
-			int size = 0;
 
-			snprintf(temp_buf, sizeof(temp_buf), "%d", pcisd->tx_data[TX_ON]);
-			size = sizeof(temp_buf) - strlen(temp_buf);
-
-			for (j = TX_ON + 1; j < TX_DATA_MAX; j++) {
-				snprintf(temp_buf+strlen(temp_buf), size, " %d", pcisd->tx_data[j]);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
-		}
-		break;
-	case CISD_TX_DATA_JSON:
-		{
-			struct cisd *pcisd = &battery->cisd;
-			char temp_buf[1024] = {0,};
-			int j = 0;
-			int size = 0;
-
-			snprintf(temp_buf, sizeof(temp_buf), "\"%s\":\"%d\"",
-				cisd_tx_data_str[TX_ON], pcisd->tx_data[TX_ON]);
-			size = sizeof(temp_buf) - strlen(temp_buf);
-
-			for (j = TX_ON + 1; j < TX_DATA_MAX; j++) {
-				snprintf(temp_buf+strlen(temp_buf), size, ",\"%s\":\"%d\"",
-					cisd_tx_data_str[j], pcisd->tx_data[j]);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-
-			/* Clear Daily Tx Data */
-			for (j = TX_ON; j < TX_DATA_MAX; j++)
-				pcisd->tx_data[j] = 0;
-
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
-		}
-		break;
-	case CISD_EVENT_DATA:
-		{
-			struct cisd *pcisd = &battery->cisd;
-			char temp_buf[1024] = {0,};
-			int j = 0;
-			int size = 0;
-
-			snprintf(temp_buf, sizeof(temp_buf), "%d", pcisd->event_data[EVENT_DC_ERR]);
-			size = sizeof(temp_buf) - strlen(temp_buf);
-
-			for (j = EVENT_DC_ERR + 1; j < EVENT_DATA_MAX; j++) {
-				snprintf(temp_buf+strlen(temp_buf), size, " %d", pcisd->event_data[j]);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
-		}
-		break;
-	case CISD_EVENT_DATA_JSON:
-		{
-			struct cisd *pcisd = &battery->cisd;
-			char temp_buf[1024] = {0,};
-			int j = 0;
-			int size = 0;
-
-			snprintf(temp_buf, sizeof(temp_buf), "\"%s\":\"%d\"",
-				cisd_event_data_str[EVENT_DC_ERR], pcisd->event_data[EVENT_DC_ERR]);
-			size = sizeof(temp_buf) - strlen(temp_buf);
-
-			for (j = EVENT_DC_ERR + 1; j < EVENT_DATA_MAX; j++) {
-				snprintf(temp_buf+strlen(temp_buf), size, ",\"%s\":\"%d\"",
-					cisd_event_data_str[j], pcisd->event_data[j]);
-				size = sizeof(temp_buf) - strlen(temp_buf);
-			}
-
-			/* Clear Daily Event Data */
-			for (j = EVENT_DC_ERR; j < EVENT_DATA_MAX; j++)
-				pcisd->event_data[j] = 0;
-
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
-		}
-		break;
 	case PREV_BATTERY_DATA:
 		{
 			if (battery->enable_update_data)
@@ -1564,7 +1338,7 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 			i += scnprintf(buf + i, PAGE_SIZE - i, "%d,%d,%d,%d\n",
 				battery->prev_volt, battery->prev_temp,
 				battery->prev_jig_on, battery->prev_chg_on);
-			pr_info("%s: Read Prev Battery Info : %d, %d, %d, %d\n", __func__,
+			pr_debug("%s: Read Prev Battery Info : %d, %d, %d, %d\n", __func__,
 				battery->prev_volt, battery->prev_temp,
 				battery->prev_jig_on, battery->prev_chg_on);
 		}
@@ -1599,13 +1373,11 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		break;
 #if defined(CONFIG_ENG_BATTERY_CONCEPT)
 	case BATT_TEMP_TEST:
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d %d %d %d %d %d\n",
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d %d %d %d\n",
 			battery->temperature_test_battery,
 			battery->temperature_test_usb,
 			battery->temperature_test_wpc,
-			battery->temperature_test_chg,
-			battery->temperature_test_dchg,
-			battery->lrp_test);
+			battery->temperature_test_chg);
 		break;
 #endif
 	case BATT_CURRENT_EVENT:
@@ -1614,11 +1386,11 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		break;
 	case BATT_JIG_GPIO:
  		value.intval = 0;
-		psy_do_property(battery->pdata->fuelgauge_name, get,
+		ret = psy_do_property(battery->pdata->fuelgauge_name, get,
 			POWER_SUPPLY_EXT_PROP_JIG_GPIO, value);
-		if(value.intval < 0) {
+		if (value.intval < 0 || ret < 0) {
 			value.intval = -1;
-			pr_info("%s: dose not surpport JIG GPIO PIN READN \n", __func__);
+			pr_debug("%s: dose not surpport JIG GPIO PIN READN \n", __func__);
 		}
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 			value.intval);
@@ -1670,80 +1442,45 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 		break;
 	case EXT_EVENT:
 		break;
-#if defined(CONFIG_DIRECT_CHARGING)
-	case DIRECT_CHARGING_STATUS:
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-			battery->pd_list.now_isApdo);
-		break;
-	case DIRECT_CHARGING_STEP:
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-			battery->step_charging_status);
-		break;
-	case DIRECT_CHARGING_IIN:
-		if (is_pd_apdo_wire_type(battery->wire_status)) {
-			value.intval = SEC_BATTERY_IIN_UA;
-			psy_do_property(battery->pdata->charger_name, get,
-				POWER_SUPPLY_EXT_PROP_MEASURE_INPUT, value);
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-				value.intval);
-		} else {
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-					0);
-		}
-		break;
-	case DIRECT_CHARGING_CHG_STATUS:
-		psy_do_property(battery->pdata->charger_name, get,
-			POWER_SUPPLY_EXT_PROP_DIRECT_CHARGER_CHG_STATUS, value);
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n",
-			value.strval);
-		break;
-	case SWITCH_CHARGING_SOURCE:
-		psy_do_property(battery->pdata->charger_name, get,
-			POWER_SUPPLY_EXT_PROP_CHANGE_CHARGING_SOURCE, value);
-		pr_info("%s Test Charging Source(%d) ",__func__, value.intval);
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", value.intval);
-		break;
-#else
-	case DIRECT_CHARGING_STATUS:
+ 	case DIRECT_CHARGING_STATUS:
 		ret = -1; /* DC not supported model returns -1 */
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", ret);
 		break;
-#endif
 	case CHARGING_TYPE:
 		{
 			if (battery->cable_type > 0 && battery->cable_type < SEC_BATTERY_CABLE_MAX) {
 				value.strval = sec_cable_type[battery->cable_type];
-#if defined(CONFIG_DIRECT_CHARGING)
-				if (is_pd_apdo_wire_type(battery->cable_type) &&
-					battery->current_event & SEC_BAT_CURRENT_EVENT_DC_ERR)
-					value.strval = "PDIC";
-#endif
 			} else
 				value.strval = "UNKNOWN";
-			pr_info("%s: CHARGING_TYPE = %s\n",__func__, value.strval);
+			pr_debug("%s: CHARGING_TYPE = %s\n",__func__, value.strval);
 			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", value.strval);
 		}
 		break;
-#if defined(CONFIG_SEC_FACTORY)
-	case BATT_FACTORY_MODE:
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
-			factory_mode);
+	case FACTORY_MODE_RELIEVE:
 		break;
-#endif
-	case PD_DISABLE:
-		if (battery->pd_disable)
-			value.strval = "PD Disabled";
-		else
-			value.strval = "PD Enabled";
-		pr_info("%s: PD = %s\n",__func__, value.strval);
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", battery->pd_disable);
+	case FACTORY_MODE_BYPASS:
+		break;
+	case NORMAL_MODE_BYPASS:
+		break;
+	case FACTORY_VOLTAGE_REGULATION:
+		break;
+	case VOLT_SLOPE:
+		{
+		union power_supply_propval volt_cal;
+
+			volt_cal.intval = 1;
+			psy_do_property(battery->pdata->fuelgauge_name, get,
+				POWER_SUPPLY_EXT_PROP_VOLT_SLOPE, volt_cal);
+
+			i += scnprintf(buf + i, PAGE_SIZE - i, "0x%04x\n",
+					volt_cal.intval);
+		}
+		break;
+	case FACTORY_MODE_DISABLE:
 		break;
 	case BATT_FULL_CAPACITY:
 		pr_info("%s: BATT_FULL_CAPACITY = %d\n", __func__, battery->batt_full_capacity);
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", battery->batt_full_capacity);
-		break;
-	case LRP:
-		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n", battery->lrp);
 		break;
 	default:
 		i = -EINVAL;
@@ -1764,10 +1501,10 @@ ssize_t sec_bat_store_attrs(
 	int ret = -EINVAL;
 	int x = 0;
 	int t[12];
+#if defined(CONFIG_BATTERY_CISD) || defined(CONFIG_ENG_BATTERY_CONCEPT)
 	int i = 0;
-#if defined(CONFIG_DIRECT_CHARGING)
-	char direct_charging_source_status[2] = {0, };
 #endif
+
 	union power_supply_propval value = {0, };
 
 	switch (offset) {
@@ -1842,21 +1579,6 @@ ssize_t sec_bat_store_attrs(
 	case CHG_TEMP_ADC:
 	case SLAVE_CHG_TEMP:
 	case SLAVE_CHG_TEMP_ADC:
-#if defined(CONFIG_DIRECT_CHARGING)
-	case DCHG_ADC_MODE_CTRL:
-		if (sscanf(buf, "%10d\n", &x) == 1) {
-			dev_info(battery->dev,
-				 "%s : direct charger adc mode cntl : %d\n", __func__, x);
-			value.intval = x;
-			psy_do_property(battery->pdata->charger_name, set,
-				POWER_SUPPLY_EXT_PROP_DIRECT_ADC_CTRL, value);
-			ret = count;
-		}
-		break;
-	case DCHG_TEMP:
-	case DCHG_TEMP_ADC:
-		break;
-#endif
 	case BATT_VF_ADC:
 		break;
 	case BATT_SLATE_MODE:
@@ -1884,42 +1606,6 @@ ssize_t sec_bat_store_attrs(
 			ret = count;
 		}
 		break;
-	case CHARGING_ENABLED:
-		if (sscanf(buf, "%10d\n", &x) == 1) {
-			if (x) {
-				battery->charging_enabled = true;
-			} else {
-				battery->charging_enabled = false;
-				battery->charging_suspended = true;
-			}
-			wake_lock(&battery->parse_mode_dt_wake_lock);
-			queue_delayed_work(battery->monitor_wqueue,
-					&battery->parse_mode_dt_work, 0);
-			queue_delayed_work(battery->monitor_wqueue,
-						&battery->monitor_work, 0);
-			ret = count;
-		}
-		break;
-	case CHARGE_MAX_MODE:
-		if (sscanf(buf, "%10d\n", &x) == 1) {
-			if (x != 0 && x != 1)
-				return -EINVAL;
-			if (battery->charge_max_mode == !!x)
-				return count;
-
-			battery->charge_max_mode = !!x;
-			dev_info(battery->dev, "%s: charge_max_mode=%d raw_siop=%d\n",
-				__func__, battery->charge_max_mode, battery->siop_level);
-
-			/* Re-evaluate ICL/FCC and VBUS/PDO policy immediately. */
-			wake_lock(&battery->siop_level_wake_lock);
-			queue_delayed_work(battery->monitor_wqueue,
-				&battery->siop_level_work, 0);
-			queue_delayed_work(battery->monitor_wqueue,
-				&battery->monitor_work, 0);
-			ret = count;
-		}
-		break;
 	case BATT_LP_CHARGING:
 		break;
 	case SIOP_ACTIVATED:
@@ -1934,7 +1620,7 @@ ssize_t sec_bat_store_attrs(
 				dev_info(battery->dev,
 					"%s: skip same siop level: %d\n", __func__, x);
 				return count;
-			} else if (x >= 0 && x <= 100 && battery->pdata->temp_check_type) {
+			} else if (x >= 0 && x <= 100) {
 				battery->siop_level = x;
 				if (battery->siop_level == 0)
 					sec_bat_set_current_event(battery, SEC_BAT_CURRENT_EVENT_SIOP_LIMIT, SEC_BAT_CURRENT_EVENT_SIOP_LIMIT);
@@ -1943,7 +1629,11 @@ ssize_t sec_bat_store_attrs(
 			} else {
 				battery->siop_level = 100;
 			}
-
+#if defined(CONFIG_SUPPORT_HV_CTRL)
+			/* clear skip heating control for sec_bat_change_vbus_pd */
+			if (battery->cable_type == SEC_BATTERY_CABLE_PDIC)
+				sec_bat_set_current_event(battery, 0, SEC_BAT_CURRENT_EVENT_SKIP_HEATING_CONTROL);
+#endif
 			wake_lock(&battery->siop_level_wake_lock);
 			queue_delayed_work(battery->monitor_wqueue, &battery->siop_level_work, 0);
 
@@ -1967,9 +1657,6 @@ ssize_t sec_bat_store_attrs(
 		if (sscanf(buf, "%d\n", &x) == 1) {
 			if (x >= 0 && x <= 100) {
 				battery->batt_asoc = x;
-#if defined(CONFIG_BATTERY_CISD)
-				battery->cisd.data[CISD_DATA_ASOC] = x;
-#endif
 				sec_bat_check_battery_health(battery);
 			}
 			ret = count;
@@ -2009,53 +1696,35 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case WC_CONTROL:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-#if defined(CONFIG_DISABLE_MFC_IC)
-			char wpc_en_status[2];
-
-			wpc_en_status[0] = WPC_EN_SYSFS;
-#endif
-			if (x == 0) {
-				mutex_lock(&battery->wclock);
-				battery->wc_enable = false;
-				battery->wc_enable_cnt = 0;
-				value.intval = 0;
-				psy_do_property(battery->pdata->wireless_charger_name, set,
-					POWER_SUPPLY_EXT_PROP_WC_CONTROL, value);
-
-#if defined(CONFIG_DISABLE_MFC_IC)
-				wpc_en_status[1] = false;
-				value.strval= wpc_en_status;
-				psy_do_property(battery->pdata->wireless_charger_name, set,
-					POWER_SUPPLY_EXT_PROP_WPC_EN, value);
-#else
-				if (battery->pdata->wpc_en)
-					gpio_direction_output(battery->pdata->wpc_en, 1);
-#endif
-				pr_info("@DIS_MFC %s: WC CONTROL: Disable\n", __func__);
-				mutex_unlock(&battery->wclock);
-			} else if (x == 1) {
-				mutex_lock(&battery->wclock);
-				battery->wc_enable = true;
-				battery->wc_enable_cnt = 0;
-				value.intval = 1;
-				psy_do_property(battery->pdata->wireless_charger_name, set,
-					POWER_SUPPLY_EXT_PROP_WC_CONTROL, value);
-#if defined(CONFIG_DISABLE_MFC_IC)
-				wpc_en_status[1] = true;
-				value.strval= wpc_en_status;
-				psy_do_property(battery->pdata->wireless_charger_name, set,
-					POWER_SUPPLY_EXT_PROP_WPC_EN, value);
-#else
-				if (battery->pdata->wpc_en)
-					gpio_direction_output(battery->pdata->wpc_en, 0);
-#endif
-				pr_info("@DIS_MFC %s: WC CONTROL: Enable\n", __func__);
-				mutex_unlock(&battery->wclock);
-			} else {
-				dev_info(battery->dev,
-					"%s: WC CONTROL unknown command\n",
-					__func__);
-				return -EINVAL;
+			if (battery->pdata->wpc_en) {
+				if (x == 0) {
+					mutex_lock(&battery->wclock);
+					battery->wc_enable = false;
+					battery->wc_enable_cnt = 0;
+					value.intval = 0;
+					psy_do_property(battery->pdata->wireless_charger_name, set,
+						POWER_SUPPLY_EXT_PROP_WC_CONTROL, value);
+					if (battery->pdata->wpc_en)
+						gpio_direction_output(battery->pdata->wpc_en, 1);
+					pr_debug("%s: WC CONTROL: Disable", __func__);
+					mutex_unlock(&battery->wclock);
+				} else if (x == 1) {
+					mutex_lock(&battery->wclock);
+					battery->wc_enable = true;
+					battery->wc_enable_cnt = 0;
+					value.intval = 1;
+					psy_do_property(battery->pdata->wireless_charger_name, set,
+						POWER_SUPPLY_EXT_PROP_WC_CONTROL, value);
+					if (battery->pdata->wpc_en)
+						gpio_direction_output(battery->pdata->wpc_en, 0);
+					pr_debug("%s: WC CONTROL: Enable", __func__);
+					mutex_unlock(&battery->wclock);
+				} else {
+					dev_info(battery->dev,
+						"%s: WC CONTROL unknown command\n",
+						__func__);
+					return -EINVAL;
+				}
 			}
 			ret = count;
 		}
@@ -2068,7 +1737,7 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case LED_COVER:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("%s: MFC, LED_COVER(%d)\n", __func__, x);
+			pr_debug("%s: MFC, LED_COVER(%d)\n", __func__, x);
 			battery->led_cover = x;
 			value.intval = battery->led_cover;
 			psy_do_property(battery->pdata->wireless_charger_name, set,
@@ -2110,14 +1779,6 @@ ssize_t sec_bat_store_attrs(
 				wake_lock(&battery->parse_mode_dt_wake_lock);
 				queue_delayed_work(battery->monitor_wqueue,
 					&battery->parse_mode_dt_work, 0);
-
-#if defined(CONFIG_DIRECT_CHARGING)
-				direct_charging_source_status[0] = SEC_STORE_MODE;
-				direct_charging_source_status[1] = SEC_DIRECT_CHG_CHARGING_SOURCE_SWITCHING;
-				value.strval = direct_charging_source_status;
-				psy_do_property(battery->pdata->charger_name, set,
-					POWER_SUPPLY_EXT_PROP_CHANGE_CHARGING_SOURCE, value);
-#endif
 			}
 #endif
 			ret = count;
@@ -2213,7 +1874,7 @@ ssize_t sec_bat_store_attrs(
 			} else {
 				battery->lcd_status = false;
 			}
-			pr_info("%s : lcd_status (%d)\n", __func__, battery->lcd_status);
+			pr_debug("%s : lcd_status (%d)\n", __func__, battery->lcd_status);
 
 			if (battery->wc_tx_enable || battery->wpc_vout_ctrl_lcd_on) {
 				battery->polling_short = false;
@@ -2233,9 +1894,9 @@ ssize_t sec_bat_store_attrs(
 	case BATT_TEMP_TABLE:
 		if (sscanf(buf, "%10d %10d %10d %10d %10d %10d %10d %10d\n",
 			&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7]) == 8) {
-			pr_info("%s: (new) %d %d %d %d %d %d %d %d\n",
+			pr_debug("%s: (new) %d %d %d %d %d %d %d %d\n",
 				__func__, t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7]);
-			pr_info("%s: (default) %d %d %d %d %d %d %d %d\n",
+			pr_debug("%s: (default) %d %d %d %d %d %d %d %d\n",
 				__func__,
 				battery->pdata->temp_high_threshold_normal,
 				battery->pdata->temp_high_recovery_normal,
@@ -2257,7 +1918,7 @@ ssize_t sec_bat_store_attrs(
 			psy_do_property(battery->pdata->charger_name, set,
 					POWER_SUPPLY_PROP_USB_HC, value);
 
-			pr_info("%s: is_hc_usb (%d)\n", __func__, battery->is_hc_usb);
+			pr_debug("%s: is_hc_usb (%d)\n", __func__, battery->is_hc_usb);
 			ret = count;
 		}
 		break;
@@ -2316,10 +1977,9 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case BATT_CAPACITY_MAX:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			mutex_lock(&battery->init_soc_updatelock);
 			dev_err(battery->dev,
 					"%s: BATT_CAPACITY_MAX(%d), fg_reset(%d)\n", __func__, x, fg_reset);
-			if (!fg_reset && !battery->store_mode && battery->charging_enabled) {
+			if (!fg_reset && !battery->store_mode) {
 				value.intval = x;
 				psy_do_property(battery->pdata->fuelgauge_name, set,
 						POWER_SUPPLY_PROP_ENERGY_FULL_DESIGN, value);
@@ -2334,7 +1994,6 @@ ssize_t sec_bat_store_attrs(
 				battery->fg_reset = 1;
 #endif
 			}
-			mutex_unlock(&battery->init_soc_updatelock);
 			ret = count;
 		}
 		break;
@@ -2346,7 +2005,7 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case BATT_INBAT_WIRELESS_CS100:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("%s send cs100 command \n",__func__);
+			pr_debug("%s send cs100 command \n",__func__);
 			value.intval = POWER_SUPPLY_STATUS_FULL;
 			psy_do_property(battery->pdata->wireless_charger_name, set,
 					POWER_SUPPLY_PROP_STATUS, value);
@@ -2450,19 +2109,37 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case FG_FULLCAPNOM:
 		break;
+#if defined(CONFIG_BATTERY_AGE_FORECAST_DETACHABLE)
+	case BATT_AFTER_MANUFACTURED:
+#else
 	case BATTERY_CYCLE:
+#endif
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			dev_info(battery->dev, "%s: BATTERY_CYCLE(%d)\n", __func__, x);
+			dev_info(battery->dev, "%s: %s(%d)\n", __func__,
+				(offset == BATTERY_CYCLE) ?
+				"BATTERY_CYCLE" : "BATTERY_CYCLE(W)", x);
 			if (x >= 0) {
 				int prev_battery_cycle = battery->batt_cycle;
 				battery->batt_cycle = x;
 #if defined(CONFIG_BATTERY_CISD)
 				battery->cisd.data[CISD_DATA_CYCLE] = x;
 #endif
+				dev_info(battery->dev,
+					"%s: [Long life] prev_battery_cycle = %d, new bat. cycle = %d\n",
+					__func__, prev_battery_cycle, battery->batt_cycle);
 				if (prev_battery_cycle < 0) {
+					dev_info(battery->dev,
+						"%s: [Long life] Do sec_bat_aging_check()\n", __func__);
 					sec_bat_aging_check(battery);
 				}
 				sec_bat_check_battery_health(battery);
+
+				if ((prev_battery_cycle - battery->batt_cycle) >= 9000) {
+					value.intval = 0;
+					psy_do_property(battery->pdata->fuelgauge_name, set,
+									POWER_SUPPLY_PROP_ENERGY_NOW, value);
+					dev_info(battery->dev, "%s: change the concept of battery protection mode.\n", __func__);
+				}
 			}
 			ret = count;
 		}
@@ -2479,26 +2156,26 @@ ssize_t sec_bat_store_attrs(
 		if (sscanf(buf, "%10d\n", &x) == 1) {
 			if (sec_bat_check_boost_mfc_condition(battery, x)) {
 				if (x == SEC_WIRELESS_RX_SDCARD_MODE) {
-					pr_info("%s fw mode is SDCARD \n", __func__);
+					pr_debug("%s fw mode is SDCARD \n", __func__);
 					sec_bat_fw_update_work(battery, SEC_WIRELESS_RX_SDCARD_MODE);
 				} else if (x == SEC_WIRELESS_RX_BUILT_IN_MODE) {
-					pr_info("%s fw mode is BUILD IN \n", __func__);
+					pr_debug("%s fw mode is BUILD IN \n", __func__);
 					sec_bat_fw_update_work(battery, SEC_WIRELESS_RX_BUILT_IN_MODE);
 				} else if (x == SEC_WIRELESS_TX_ON_MODE) {
-					pr_info("%s tx mode is on \n", __func__);
+					pr_debug("%s tx mode is on \n", __func__);
 					sec_bat_fw_update_work(battery, SEC_WIRELESS_TX_ON_MODE);
 				} else if (x == SEC_WIRELESS_TX_OFF_MODE) {
-					pr_info("%s tx mode is off \n", __func__);
+					pr_debug("%s tx mode is off \n", __func__);
 					sec_bat_fw_update_work(battery, SEC_WIRELESS_TX_OFF_MODE);
 				} else if (x == SEC_WIRELESS_RX_SPU_MODE) {
-					pr_info("%s fw mode is SPU \n", __func__);
+					pr_debug("%s fw mode is SPU \n", __func__);
 					sec_bat_fw_update_work(battery, SEC_WIRELESS_RX_SPU_MODE);
 				} else {
 					dev_info(battery->dev, "%s: wireless firmware unknown command\n", __func__);
 					return -EINVAL;
 				}
 			} else
-			pr_info("%s skip fw update at this time \n", __func__);
+			pr_debug("%s skip fw update at this time \n", __func__);
 			ret = count;
 		}
 		break;
@@ -2506,7 +2183,7 @@ ssize_t sec_bat_store_attrs(
 		if (sscanf(buf, "%10d\n", &x) == 1) {
 			if (x == 2) {
 				value.intval = x;
-				pr_info("%s RX firmware update ready!\n", __func__);
+				pr_debug("%s RX firmware update ready!\n", __func__);
 				psy_do_property(battery->pdata->wireless_charger_name, set,
 								POWER_SUPPLY_PROP_MANUFACTURER, value);
 			} else {
@@ -2526,10 +2203,10 @@ ssize_t sec_bat_store_attrs(
 	case BATT_TX_STATUS:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
 			if (x == SEC_TX_OFF) {
-				pr_info("%s TX mode is off \n", __func__);
+				pr_debug("%s TX mode is off \n", __func__);
 				sec_bat_fw_update_work(battery, SEC_WIRELESS_TX_OFF_MODE);
 			} else if (x == SEC_TX_STANDBY) {
-				pr_info("%s TX mode is on \n", __func__);
+				pr_debug("%s TX mode is on \n", __func__);
 				sec_bat_fw_update_work(battery, SEC_WIRELESS_TX_ON_MODE);
 			} else {
 				dev_info(battery->dev, "%s: TX firmware unknown command\n", __func__);
@@ -2553,7 +2230,7 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case WC_TX_STOP_CAPACITY:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("%s : tx stop capacity (%d)%%\n", __func__, x);
+			pr_debug("%s : tx stop capacity (%d)%%\n", __func__, x);
 			if (x >= 0 && x <= 100)
 				battery->pdata->tx_stop_capacity = x;
 			ret = count;
@@ -2561,7 +2238,7 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case WC_TX_TIMER_EN:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("%s : tx receiver detecting timer (%d)%%\n", __func__, x);
+			pr_debug("%s : tx receiver detecting timer (%d)%%\n", __func__, x);
 			value.intval = x;
 			psy_do_property(battery->pdata->wireless_charger_name, set,
 				POWER_SUPPLY_EXT_PROP_WIRELESS_TIMER_ON, value);
@@ -2571,39 +2248,36 @@ ssize_t sec_bat_store_attrs(
 	case WC_TX_EN:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
 			if (mfc_fw_update) {
-				pr_info("@Tx_Mode %s : skip Tx by mfc_fw_update\n", __func__);
+				pr_debug("@Tx_Mode %s : skip Tx by mfc_fw_update\n", __func__);
+				return count;
+			}
+				
+			if (battery->wc_tx_enable == x) {
+				pr_debug("@Tx_Mode %s : Ignore same tx status\n", __func__);
 				return count;
 			}
 
-			/* x value is written by ONEUI 2.5 PMS when tx_event is changed */
-			if (x && is_wireless_fake_type(battery->cable_type)) {
-				pr_info("@Tx_Mode %s : Can't enable Tx mode during wireless charging\n", __func__);
+			if (x &&
+				(is_wireless_type(battery->cable_type) || (battery->cable_type == SEC_BATTERY_CABLE_WIRELESS_FAKE))) {
+				pr_debug("@Tx_Mode %s : Can't enable Tx mode during wireless charging\n", __func__);
 				return count;
 			} else {
-				pr_info("@Tx_Mode %s: Set TX Enable (%d)\n", __func__, x);
+				pr_debug("@Tx_Mode %s: Set TX Enable (%d)\n", __func__, x);
 				sec_wireless_set_tx_enable(battery, x);
-				if (!x) {
-					/* clear tx all event */
-					sec_bat_set_tx_event(battery, 0, BATT_TX_EVENT_WIRELESS_ALL_MASK);
-				}
-#if defined(CONFIG_BATTERY_CISD)
-				if (x)
-					battery->cisd.tx_data[TX_ON]++;
-#endif
 			}
 			ret = count;
 		}
 		break;
 	case WC_TX_VOUT:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("@Tx_Mode %s: Set TX Vout (%d)\n", __func__, x);
+			pr_debug("@Tx_Mode %s: Set TX Vout (%d)\n", __func__, x);
 			battery->wc_tx_vout = value.intval = x;
 			if (battery->wc_tx_enable) {
-				pr_info("@Tx_Mode %s: set TX Vout (%d)\n", __func__, value.intval);
+				pr_debug("@Tx_Mode %s: set TX Vout (%d)\n", __func__, value.intval);
 				psy_do_property(battery->pdata->charger_name, set,
 					POWER_SUPPLY_EXT_PROP_WIRELESS_TX_VOUT, value);
 			} else {
-				pr_info("@Tx_Mode %s: TX mode turned off now\n", __func__);
+				pr_debug("@Tx_Mode %s: TX mode turned off now\n", __func__);
 			}
 			ret = count;
 		}
@@ -2613,18 +2287,18 @@ ssize_t sec_bat_store_attrs(
 			if (x == 1 && is_hv_wireless_type(battery->cable_type)) {
 				wake_lock(&battery->cable_wake_lock);
 #ifdef CONFIG_SEC_FACTORY
-				pr_info("%s change cable type HV WIRELESS -> WIRELESS \n", __func__);
+				pr_debug("%s change cable type HV WIRELESS -> WIRELESS \n", __func__);
 				battery->wc_status = SEC_WIRELESS_PAD_WPC;
 				battery->cable_type = SEC_BATTERY_CABLE_WIRELESS;
 				sec_bat_set_charging_current(battery);
 #endif
-				pr_info("%s HV_WIRELESS_STATUS set to 1. Vout set to 5V. \n", __func__);
+				pr_debug("%s HV_WIRELESS_STATUS set to 1. Vout set to 5V. \n", __func__);
 				value.intval = WIRELESS_VOUT_5V;
 				psy_do_property(battery->pdata->wireless_charger_name, set,
 					POWER_SUPPLY_PROP_INPUT_VOLTAGE_REGULATION, value);
 				wake_unlock(&battery->cable_wake_lock);
 			} else if (x == 3 && is_hv_wireless_type(battery->cable_type)) {
-				pr_info("%s HV_WIRELESS_STATUS set to 3. Vout set to 10V. \n", __func__);
+				pr_debug("%s HV_WIRELESS_STATUS set to 3. Vout set to 10V. \n", __func__);
 				value.intval = WIRELESS_VOUT_10V;
 				psy_do_property(battery->pdata->wireless_charger_name, set,
 					POWER_SUPPLY_PROP_INPUT_VOLTAGE_REGULATION, value);
@@ -2648,7 +2322,7 @@ ssize_t sec_bat_store_attrs(
 					pr_err("%s:sec_set_param failed\n", __func__);
 					return ret;
 				} else {
-					pr_info("%s: hv wireless charging is disabled\n", __func__);
+					pr_debug("%s: hv wireless charging is disabled\n", __func__);
 					sleep_mode = true;
 				}
 			} else if (x == 2) {
@@ -2659,20 +2333,20 @@ ssize_t sec_bat_store_attrs(
 					pr_err("%s: sec_set_param failed\n", __func__);
 					return ret;
 				} else {
-					pr_info("%s: hv wireless charging is enabled\n", __func__);
+					pr_debug("%s: hv wireless charging is enabled\n", __func__);
 					sleep_mode = false;
-					battery->auto_mode = false;
+
 					value.intval = WIRELESS_SLEEP_MODE_DISABLE;
 					psy_do_property(battery->pdata->wireless_charger_name, set,
 								POWER_SUPPLY_PROP_INPUT_VOLTAGE_REGULATION, value);
 				}
 			} else if (x == 3) {
-				pr_info("%s led off \n", __func__);
+				pr_debug("%s led off \n", __func__);
 				value.intval = WIRELESS_PAD_LED_OFF;
 				psy_do_property(battery->pdata->wireless_charger_name, set,
 								POWER_SUPPLY_PROP_INPUT_VOLTAGE_REGULATION, value);
 			} else if (x == 4) {
-				pr_info("%s led on \n", __func__);
+				pr_debug("%s led on \n", __func__);
 				value.intval = WIRELESS_PAD_LED_ON;
 				psy_do_property(battery->pdata->wireless_charger_name, set,
 								POWER_SUPPLY_PROP_INPUT_VOLTAGE_REGULATION, value);
@@ -2691,7 +2365,7 @@ ssize_t sec_bat_store_attrs(
 #if defined(CONFIG_ENG_BATTERY_CONCEPT)
 	case BATT_TUNE_FLOAT_VOLTAGE:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s float voltage = %d mV",__func__, x);
+		pr_debug("%s float voltage = %d mV",__func__, x);
 
 		if(x > 4000 && x <= 4400 ){
 			value.intval = x;
@@ -2701,13 +2375,13 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case BATT_TUNE_INPUT_CHARGE_CURRENT:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s input charge current = %d mA",__func__, x);
+		pr_debug("%s input charge current = %d mA",__func__, x);
 		if(x >= 0 && x <= 4000 ){
 			battery->test_max_current = true;
 			for(i=0; i < SEC_BATTERY_CABLE_MAX; i++) {
 				if(i != SEC_BATTERY_CABLE_USB)
 					battery->pdata->charging_current[i].input_current_limit = x;
-				pr_info("%s [%d] = %d mA",__func__, i, battery->pdata->charging_current[i].input_current_limit);
+				pr_debug("%s [%d] = %d mA",__func__, i, battery->pdata->charging_current[i].input_current_limit);
 			}
 
 			if(battery->cable_type != SEC_BATTERY_CABLE_USB) {
@@ -2719,13 +2393,13 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case BATT_TUNE_FAST_CHARGE_CURRENT:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s fast charge current = %d mA",__func__, x);
+		pr_debug("%s fast charge current = %d mA",__func__, x);
 		if(x >= 0 && x <= 4000 ){
 			battery->test_charge_current = true;
 			for(i=0; i < SEC_BATTERY_CABLE_MAX; i++) {
 				if(i != SEC_BATTERY_CABLE_USB)
 					battery->pdata->charging_current[i].fast_charging_current = x;
-				pr_info("%s [%d] = %d mA",__func__, i, battery->pdata->charging_current[i].fast_charging_current);
+				pr_debug("%s [%d] = %d mA",__func__, i, battery->pdata->charging_current[i].fast_charging_current);
 			}
 
 			if(battery->cable_type != SEC_BATTERY_CABLE_USB) {
@@ -2735,53 +2409,9 @@ ssize_t sec_bat_store_attrs(
 			}
 		}
 		break;
-	case BATT_TUNE_WIRELESS_VOUT_CURRENT:
-		{
-			int vout, input_current, offset;
-
-			sscanf(buf, "%10d %10d\n", &offset, &input_current);			
-			switch(offset) {
-			case 5500:
-				vout = WIRELESS_VOUT_5V;
-				break;
-			case 9000:
-				vout = WIRELESS_VOUT_9V;
-				break;
-			case 10000:
-				vout = WIRELESS_VOUT_10V;
-				break;
-			case 11000:
-				vout = WIRELESS_VOUT_11V;
-				break;
-			case 12000:
-				vout = WIRELESS_VOUT_12V;
-				break;
-			case 12500:
-				vout = WIRELESS_VOUT_12_5V;
-				break;
-			default:
-				pr_info("%s vout(%d) you entered is not supported\n", __func__, offset);
-				vout = 0;
-				break;
-			}
-
-			if(input_current >= 100 && input_current <= 4000 && vout > 0) {
-				for(i=0; i < SEC_WIRELESS_RX_POWER_MAX; i++) {
-					if(battery->pdata->wireless_power_info[i].vout != 0) {
-						battery->pdata->wireless_power_info[i].vout = offset;
-						battery->pdata->wireless_power_info[i].input_current_limit = input_current;
-					}
-				}
-				value.intval = vout;
-				psy_do_property(battery->pdata->wireless_charger_name, set,
-						POWER_SUPPLY_EXT_PROP_WIRELESS_VOUT, value);
-				pr_info("%s vout(%d, %d) input_current(%d)",__func__, offset, vout, input_current);
-			}
-		}
-		break;
 	case BATT_TUNE_UI_TERM_CURRENT_1ST:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s ui term current = %d mA",__func__, x);
+		pr_debug("%s ui term current = %d mA",__func__, x);
 
 		if(x > 0 && x < 1000 ){
 			battery->pdata->full_check_current_1st = x;
@@ -2789,7 +2419,7 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case BATT_TUNE_UI_TERM_CURRENT_2ND:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s ui term current = %d mA",__func__, x);
+		pr_debug("%s ui term current = %d mA",__func__, x);
 
 		if(x > 0 && x < 1000 ){
 			battery->pdata->full_check_current_2nd = x;
@@ -2797,43 +2427,43 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case BATT_TUNE_TEMP_HIGH_NORMAL:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s temp high normal block	= %d ",__func__, x);
+		pr_debug("%s temp high normal block	= %d ",__func__, x);
 		if(x < 1000 && x >= -200)
 			battery->pdata->temp_high_threshold_normal = x;
 		break;
 	case BATT_TUNE_TEMP_HIGH_REC_NORMAL:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s temp high normal recover  = %d ",__func__, x);
+		pr_debug("%s temp high normal recover  = %d ",__func__, x);
 		if(x < 1000 && x >= -200)
 			battery->pdata->temp_high_recovery_normal = x;
 		break;
 	case BATT_TUNE_TEMP_LOW_NORMAL:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s temp low normal block  = %d ",__func__, x);
+		pr_debug("%s temp low normal block  = %d ",__func__, x);
 		if(x < 1000 && x >= -200)
 			battery->pdata->temp_low_threshold_normal = x;
 		break;
 	case BATT_TUNE_TEMP_LOW_REC_NORMAL:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s temp low normal recover  = %d ",__func__, x);
+		pr_debug("%s temp low normal recover  = %d ",__func__, x);
 		if(x < 1000 && x >= -200)
 			battery->pdata->temp_low_recovery_normal = x;
 		break;
 	case BATT_TUNE_CHG_TEMP_HIGH:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s chg_high_temp  = %d ",__func__, x);
+		pr_debug("%s chg_high_temp  = %d ",__func__, x);
 		if(x < 1000 && x >= -200)
 			battery->pdata->chg_high_temp = x;
 		break;
 	case BATT_TUNE_CHG_TEMP_REC:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s chg_high_temp_recovery	= %d ",__func__, x);
+		pr_debug("%s chg_high_temp_recovery	= %d ",__func__, x);
 		if(x < 1000 && x >= -200)
 			battery->pdata->chg_high_temp_recovery = x;
 		break;
 	case BATT_TUNE_CHG_LIMMIT_CUR:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s chg_charging_limit_current	= %d ",__func__, x);
+		pr_debug("%s chg_charging_limit_current	= %d ",__func__, x);
 		if(x < 3000 && x > 0)
 		{
 			battery->pdata->chg_charging_limit_current = x;
@@ -2842,61 +2472,13 @@ ssize_t sec_bat_store_attrs(
 			battery->pdata->charging_current[SEC_BATTERY_CABLE_9V_TA].input_current_limit= x;
 		}
 		break;
-	case BATT_TUNE_LRP_TEMP_HIGH_LCDON:
-	{
-		int lrp_m = 0, lrp_t[4] = {0, };
-		int lrp_pt = LRP_NORMAL;
-
-		if (sscanf(buf, "%10d %10d %10d %10d %10d\n",
-				&lrp_m, &lrp_t[0], &lrp_t[1], &lrp_t[2], &lrp_t[3]) == 5) {
-			pr_info("%s : lrp_high_temp_lcd on lrp_m: %c, temp: %d %d %d %d\n",
-				__func__, lrp_m, lrp_t[0], lrp_t[1], lrp_t[2], lrp_t[3]);
-
-			if (lrp_m == 45)
-				lrp_pt = LRP_45W;
-			else if (lrp_m == 25)
-				lrp_pt = LRP_25W;
-
-			if (x < 1000 && x >= -200) {
-				battery->pdata->lrp_temp[lrp_pt].trig[ST2][LCD_ON] = lrp_t[0];
-				battery->pdata->lrp_temp[lrp_pt].recov[ST2][LCD_ON] = lrp_t[1];
-				battery->pdata->lrp_temp[lrp_pt].trig[ST1][LCD_ON] = lrp_t[2];
-				battery->pdata->lrp_temp[lrp_pt].recov[ST1][LCD_ON] = lrp_t[3];
-			}
-		}
-		break;
-	}
-	case BATT_TUNE_LRP_TEMP_HIGH_LCDOFF:
-	{
-		int lrp_m = 0, lrp_t[4] = {0, };
-		int lrp_pt = LRP_NORMAL;
-
-		if (sscanf(buf, "%10d %10d %10d %10d %10d\n",
-				&lrp_m, &lrp_t[0], &lrp_t[1], &lrp_t[2], &lrp_t[3]) == 5) {
-			pr_info("%s : lrp_high_temp_lcd off lrp_m: %dW, temp: %d %d %d %d\n",
-				__func__, lrp_m, lrp_t[0], lrp_t[1], lrp_t[2], lrp_t[3]);
-
-			if (lrp_m == 45)
-				lrp_pt = LRP_45W;
-			else if (lrp_m == 25)
-				lrp_pt = LRP_25W;
-
-			if (x < 1000 && x >= -200) {
-				battery->pdata->lrp_temp[lrp_pt].trig[ST2][LCD_OFF] = lrp_t[0];
-				battery->pdata->lrp_temp[lrp_pt].recov[ST2][LCD_OFF] = lrp_t[1];
-				battery->pdata->lrp_temp[lrp_pt].trig[ST1][LCD_OFF] = lrp_t[2];
-				battery->pdata->lrp_temp[lrp_pt].recov[ST1][LCD_OFF] = lrp_t[3];
-			}
-		}
-		break;
-	}
 	case BATT_TUNE_COIL_TEMP_HIGH:
 		break;
 	case BATT_TUNE_COIL_TEMP_REC:
 		break;
 	case BATT_TUNE_COIL_LIMMIT_CUR:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s wpc_input_limit_current	= %d ",__func__, x);
+		pr_debug("%s wpc_input_limit_current	= %d ",__func__, x);
 		if(x < 3000 && x > 0)
 		{
 			battery->pdata->charging_current[SEC_BATTERY_CABLE_9V_ERR].input_current_limit= x;
@@ -2906,12 +2488,12 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case BATT_TUNE_WPC_TEMP_HIGH:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s wpc_high_temp = %d ",__func__, x);
+		pr_debug("%s wpc_high_temp = %d ",__func__, x);
 		battery->pdata->wpc_high_temp = x;
 		break;
 	case BATT_TUNE_WPC_TEMP_HIGH_REC:
 		sscanf(buf, "%10d\n", &x);
-		pr_info("%s wpc_high_temp_recovery = %d ",__func__, x);
+		pr_debug("%s wpc_high_temp_recovery = %d ",__func__, x);
 		battery->pdata->wpc_high_temp_recovery = x;
 		break;
 #endif		
@@ -2926,7 +2508,7 @@ ssize_t sec_bat_store_attrs(
 				queue_delayed_work(battery->monitor_wqueue,
 					&battery->batt_data_work, msecs_to_jiffies(100));
 			} else {
-				pr_info("%s: failed to alloc data_path buffer\n", __func__);
+				pr_debug("%s: failed to alloc data_path buffer\n", __func__);
 			}
 		}
 		ret = count;
@@ -2934,22 +2516,18 @@ ssize_t sec_bat_store_attrs(
 #endif
 	case BATT_MISC_EVENT:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("%s: PMS sevice hiccup read done : %d ", __func__, x);
-			if (battery->misc_event & (BATT_MISC_EVENT_HICCUP_TYPE | BATT_MISC_EVENT_TEMP_HICCUP_TYPE)) {
-				if (!battery->hiccup_status) {
-					sec_bat_set_misc_event(battery,
-						0, (BATT_MISC_EVENT_HICCUP_TYPE | BATT_MISC_EVENT_TEMP_HICCUP_TYPE));
-				} else {
-					battery->hiccup_clear = true;
-					pr_info("%s : Hiccup event doesn't clear. Hiccup clear bit set (%d)\n", __func__, battery->hiccup_clear);
-				}
+			pr_debug("%s: PMS sevice hiccup read done : %d ", __func__, x);
+			if (!battery->hiccup_status &&
+				(battery->misc_event & BATT_MISC_EVENT_HICCUP_TYPE)) {
+				sec_bat_set_misc_event(battery,
+					0, BATT_MISC_EVENT_HICCUP_TYPE);
 			}
 		}
 		ret = count;
 		break;
 	case BATT_EXT_DEV_CHG:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("%s: Connect Ext Device : %d ",__func__, x);
+			pr_debug("%s: Connect Ext Device : %d ",__func__, x);
 
 			switch (x) {
 				case EXT_DEV_NONE:
@@ -2979,13 +2557,8 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case BATT_WDT_CONTROL:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("%s: Charger WDT Set : %d\n", __func__, x);
+			pr_debug("%s: Charger WDT Set : %d\n", __func__, x);
 			battery->wdt_kick_disable = x;
-#if defined(CONFIG_DIRECT_CHARGING)
-			value.intval = x;
-			psy_do_property(battery->pdata->charger_name, set,
-				POWER_SUPPLY_EXT_PROP_DIRECT_WDT_CONTROL, value);
-#endif
 		}
 		ret = count;
 		break;
@@ -3053,7 +2626,7 @@ ssize_t sec_bat_store_attrs(
 					pcisd->data[CISD_DATA_WIRELESS_COUNT] = temp_data[19];
 					pcisd->data[CISD_DATA_HIGH_TEMP_SWELLING] = temp_data[20];
 					pcisd->data[CISD_DATA_LOW_TEMP_SWELLING] = temp_data[21];
-					pcisd->data[CISD_DATA_WC_HIGH_TEMP_SWELLING] = temp_data[22];
+					pcisd->data[CISD_DATA_SWELLING_CHARGING_COUNT] = temp_data[22];
 					pcisd->data[CISD_DATA_AICL_COUNT] = temp_data[26];
 					pcisd->data[CISD_DATA_BATT_TEMP_MAX] = temp_data[27];
 					pcisd->data[CISD_DATA_BATT_TEMP_MIN] = temp_data[28];
@@ -3070,24 +2643,18 @@ ssize_t sec_bat_store_attrs(
 			} else {
 				const char *p = buf;
 
-				pr_info("%s: %s\n", __func__, buf);
+				pr_debug("%s: %s\n", __func__, buf);
 				for (i = CISD_DATA_RESET_ALG; i < CISD_DATA_MAX_PER_DAY; i++) {
-					if (sscanf(p, "%10d%n", &pcisd->data[i], &x) > 0) {
+					if (sscanf(p, "%10d%n", &pcisd->data[i], &x) > 0)
 						p += (size_t)x;
-						if (pcisd->data[CISD_DATA_ALG_INDEX] != battery->pdata->cisd_alg_index) {
-							pr_info("%s: ALG_INDEX is changed %d -> %d\n", __func__,
-								pcisd->data[CISD_DATA_ALG_INDEX], battery->pdata->cisd_alg_index);
-							temp_data[CISD_DATA_RESET_ALG] = -1;
-							break;
-						}
-					} else {
-						pr_info("%s: NO DATA (cisd_data)\n", __func__);
+					else {
+						pr_debug("%s: NO DATA (cisd_data)\n", __func__);
 						temp_data[CISD_DATA_RESET_ALG] = -1;
 						break;
 					}
 				}
 
-				pr_info("%s: %s cisd data\n", __func__,
+				pr_debug("%s: %s cisd data\n", __func__,
 					((temp_data[CISD_DATA_RESET_ALG] < 0 || battery->fg_reset) ? "init" : "update"));
 
 				if (temp_data[CISD_DATA_RESET_ALG] < 0 || battery->fg_reset) {
@@ -3145,9 +2712,6 @@ ssize_t sec_bat_store_attrs(
 
 					/* initialize pad data */
 					init_cisd_pad_data(&battery->cisd);
-
-					/* initialize power data */
-					init_cisd_power_data(&battery->cisd);
 				}
 			}
 			ret = count;
@@ -3218,7 +2782,7 @@ ssize_t sec_bat_store_attrs(
 	case CISD_WIRE_COUNT:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
 			struct cisd *pcisd = &battery->cisd;
-			pr_info("%s: Wire Count : %d\n", __func__, x);
+			pr_debug("%s: Wire Count : %d\n", __func__, x);
 			pcisd->data[CISD_DATA_WIRE_COUNT] = x;
 			pcisd->data[CISD_DATA_WIRE_COUNT_PER_DAY]++;
 		}
@@ -3230,23 +2794,18 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case CISD_WC_DATA_JSON:
 		break;
-	case CISD_POWER_DATA:
-		set_cisd_power_data(battery, buf);
-		ret = count;
-		break;
-	case CISD_POWER_DATA_JSON:
-		break;
+
 	case CISD_CABLE_DATA:
 		{
 			struct cisd *pcisd = &battery->cisd;
 			const char *p = buf;
 
-			pr_info("%s: %s\n", __func__, buf);
-			for (i = CISD_CABLE_TA; i < CISD_CABLE_TYPE_MAX; i++) {
+			pr_debug("%s: %s\n", __func__, buf);
+			for (i = CISD_CABLE_INDEX; i < CISD_CABLE_TYPE_MAX; i++) {
 				if (sscanf(p, "%10d%n", &pcisd->cable_data[i], &x) > 0) {
 					p += (size_t)x;
 				} else {
-					pr_info("%s: NO DATA (CISD_CABLE_TYPE)\n", __func__);
+					pr_debug("%s: NO DATA (CISD_CABLE_TYPE)\n", __func__);
 					pcisd->cable_data[i] = 0;
 					break;
 				}
@@ -3257,57 +2816,18 @@ ssize_t sec_bat_store_attrs(
 
 	case CISD_CABLE_DATA_JSON:
 		break;
-	case CISD_TX_DATA:
-		{
-			struct cisd *pcisd = &battery->cisd;
-			const char *p = buf;
 
-			pr_info("%s: %s\n", __func__, buf);
-			for (i = TX_ON; i < TX_DATA_MAX; i++) {
-				if (sscanf(p, "%10d%n", &pcisd->tx_data[i], &x) > 0) {
-					p += (size_t)x;
-				} else {
-					pr_info("%s: NO DATA (CISD_TX_DATA)\n", __func__);
-					pcisd->tx_data[i] = 0;
-					break;
-				}
-			}
-		}
-		ret = count;
-		break;
-	case CISD_TX_DATA_JSON:
-		break;
-	case CISD_EVENT_DATA:
-		{
-			struct cisd *pcisd = &battery->cisd;
-			const char *p = buf;
-
-			pr_info("%s: %s\n", __func__, buf);
-			for (i = EVENT_DC_ERR; i < EVENT_DATA_MAX; i++) {
-				if (sscanf(p, "%10d%n", &pcisd->event_data[i], &x) > 0) {
-					p += (size_t)x;
-				} else {
-					pr_info("%s: NO DATA (CISD_EVENT_DATA)\n", __func__);
-					pcisd->event_data[i] = 0;
-					break;
-				}
-			}
-		}
-		ret = count;
-		break;
-	case CISD_EVENT_DATA_JSON:
-		break;
 	case PREV_BATTERY_DATA:
 		if (sscanf(buf, "%10d, %10d, %10d, %10d\n",
 				&battery->prev_volt, &battery->prev_temp,
 				&battery->prev_jig_on, &battery->prev_chg_on) >= 4) {
-			pr_info("%s: prev voltage : %d, prev_temp : %d, prev_jig_on : %d, prev_chg_on : %d\n",
+			pr_debug("%s: prev voltage : %d, prev_temp : %d, prev_jig_on : %d, prev_chg_on : %d\n",
 				__func__, battery->prev_volt, battery->prev_temp,
 				battery->prev_jig_on, battery->prev_chg_on);
 
 			if (battery->prev_volt >= 3700 && battery->prev_temp >= 150 &&
 					!battery->prev_jig_on && battery->fg_reset)
-				pr_info("%s: Battery have been Removed\n", __func__);
+				pr_debug("%s: Battery have been Removed\n", __func__);
 
 			ret = count;
 		}
@@ -3329,10 +2849,10 @@ ssize_t sec_bat_store_attrs(
 	case BATT_SWELLING_CONTROL:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
 			if (x) {
-				pr_info("%s : 15TEST START!! SWELLING MODE DISABLE\n", __func__);
+				pr_debug("%s : 15TEST START!! SWELLING MODE DISABLE\n", __func__);
 				battery->skip_swelling = true;
 			} else {
-				pr_info("%s : 15TEST END!! SWELLING MODE END\n", __func__);
+				pr_debug("%s : 15TEST END!! SWELLING MODE END\n", __func__);
 				battery->skip_swelling = false;
 			}
 			ret = count;
@@ -3348,7 +2868,7 @@ ssize_t sec_bat_store_attrs(
 					pr_err("%s:sec_set_param failed\n", __func__);
 					return ret;
 				} else {
-					pr_info("%s:batt_temp_control_test param is disabled\n", __func__);
+					pr_debug("%s:batt_temp_control_test param is disabled\n", __func__);
 				}
 #endif
 			} else {
@@ -3359,7 +2879,7 @@ ssize_t sec_bat_store_attrs(
 					pr_err("%s:sec_set_param failed\n", __func__);
 					return ret;
 				} else {
-					pr_info("%s: batt_temp_control_test param is enabled\n", __func__);
+					pr_debug("%s: batt_temp_control_test param is enabled\n", __func__);
 				}
 #endif
 			}
@@ -3370,7 +2890,7 @@ ssize_t sec_bat_store_attrs(
 		break;
 	case BATT_SHIPMODE_TEST:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("%s ship mode test %d\n", __func__, x);
+			pr_debug("%s ship mode test %d\n", __func__, x);
 			value.intval = x;
 			psy_do_property(battery->pdata->charger_name, set,
 					POWER_SUPPLY_EXT_PROP_SHIPMODE_TEST, value);
@@ -3382,7 +2902,7 @@ ssize_t sec_bat_store_attrs(
 	{
 		char tc;
 		if (sscanf(buf, "%c %10d\n", &tc, &x) == 2) {
-			pr_info("%s : temperature t: %c, temp: %d\n", __func__, tc, x);
+			pr_debug("%s : temperature t: %c, temp: %d\n", __func__, tc, x);
 			if (tc == 'u') {
 				if (x > 900)
 					battery->pdata->usb_temp_check_type = 0;
@@ -3403,16 +2923,6 @@ ssize_t sec_bat_store_attrs(
 					battery->pdata->chg_temp_check_type = 0;
 				else
 					battery->temperature_test_chg = x;
-#if defined(CONFIG_DIRECT_CHARGING)
-			} else if (tc == 'd') {
-				if (x > 900)
-					battery->pdata->dchg_temp_check_type = 0;
-				else
-					battery->temperature_test_dchg = x;
-#endif
-			} else if (tc == 'r') {
-				battery->lrp_test = x;
-				battery->lrp = x;
 			}
 			ret = count;
 		}
@@ -3439,37 +2949,8 @@ ssize_t sec_bat_store_attrs(
 			ret = count;
 		}
 		break;
-#if defined(CONFIG_DIRECT_CHARGING)
-	case DIRECT_CHARGING_STATUS:
-		break;
-	case DIRECT_CHARGING_STEP:
-		break;
-	case DIRECT_CHARGING_IIN:
-		break;
-	case DIRECT_CHARGING_CHG_STATUS:
-		break;
-	case SWITCH_CHARGING_SOURCE:
-		if (sscanf(buf, "%10d\n", &x) == 1) {
-			dev_info(battery->dev, "%s: Request Change Charging Source : %s \n",
-				__func__, x == 0 ? "Switch Charger" : "Direct Charger" );
-
-			direct_charging_source_status[0] = SEC_TEST_MODE;
-			direct_charging_source_status[1] =
-				 (x == 0) ? SEC_DIRECT_CHG_CHARGING_SOURCE_SWITCHING : SEC_DIRECT_CHG_CHARGING_SOURCE_DIRECT;
-			value.strval = direct_charging_source_status;
-			psy_do_property(battery->pdata->charger_name, set,
-				POWER_SUPPLY_EXT_PROP_CHANGE_CHARGING_SOURCE, value);
-
-			ret = count;
-		}
-		break;
-#endif
 	case CHARGING_TYPE:
 		break;
-#if defined(CONFIG_SEC_FACTORY)
-	case BATT_FACTORY_MODE:
-		break;
-#endif
 	case BOOT_COMPLETED:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
 			boot_complete = true;
@@ -3482,61 +2963,57 @@ ssize_t sec_bat_store_attrs(
 			ret = count;
 		}
 		break;
-	case PD_DISABLE:
+	case FACTORY_MODE_RELIEVE:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			pr_info("%s PD_DISABLE %d\n", __func__, x);
-
-			if (x == 1) {
-				battery->pd_disable = true;
-				ret = sec_set_param(PD_OFFSET, '1');
-				if (ret < 0) {
-					pr_err("%s:sec_set_param failed\n", __func__);
-					return ret;
-				} else {
-					pr_info("%s: pd hv charging is disabled\n", __func__);
-				}
-				sec_bat_set_current_event(battery,
-					SEC_BAT_CURRENT_EVENT_HV_DISABLE, SEC_BAT_CURRENT_EVENT_HV_DISABLE);
-
-				if (is_pd_wire_type(battery->cable_type)) {
-					battery->update_pd_list = true;
-					pr_info("%s: update pd list\n", __func__);
-					select_pdo(1);
-				}
-			} else {
-				battery->pd_disable = false;
-				ret = sec_set_param(PD_OFFSET, '0');
-				if (ret < 0) {
-					pr_err("%s: sec_set_param failed\n", __func__);
-					return ret;
-				} else {
-					pr_info("%s: pd hv charging charging is enabled\n", __func__);
-				}
-				sec_bat_set_current_event(battery,
-					0, SEC_BAT_CURRENT_EVENT_HV_DISABLE);
-
-				if (is_pd_wire_type(battery->cable_type)) {
-					int target_pd_index = 0;
-
-					battery->update_pd_list = true;
-					pr_info("%s: update pd list\n", __func__);
-#if defined(CONFIG_PDIC_PD30)
-					target_pd_index = battery->pd_list.num_fpdo - 1;
-#else
-					target_pd_index = battery->pd_list.max_pd_count - 1;
-#endif
-					if (target_pd_index >= 0 && target_pd_index < MAX_PDO_NUM)
-						select_pdo(battery->pd_list.pd_info[target_pd_index].pdo_index);
-				}
-			}
+			value.intval = x;
+			psy_do_property(battery->pdata->charger_name, set,
+				POWER_SUPPLY_PROP_INPUT_VOLTAGE_REGULATION, value);
 			ret = count;
 		}
 		break;
-	case LRP:
+	case FACTORY_MODE_BYPASS:
 		if (sscanf(buf, "%10d\n", &x) == 1) {
-			dev_info(battery->dev, "%s: LRP(%d)\n", __func__, x);
-			if ((x >= -200 && x <= 900) && (battery->lrp_test == 0))
-				battery->lrp = x;
+			value.intval = x;
+			psy_do_property(battery->pdata->charger_name, set,
+				POWER_SUPPLY_PROP_AUTHENTIC, value);
+			ret = count;
+		}
+		break;
+	case NORMAL_MODE_BYPASS:
+		if (sscanf(buf, "%10d\n", &x) == 1) {
+			value.intval = x;
+			psy_do_property(battery->pdata->fuelgauge_name, set,
+				POWER_SUPPLY_EXT_PROP_FUELGAUGE_FACTORY, value);
+			value.intval = x;
+			psy_do_property(battery->pdata->charger_name, set,
+				POWER_SUPPLY_EXT_PROP_CURRENT_MEASURE, value);
+			ret = count;
+		}
+		break;
+	case FACTORY_VOLTAGE_REGULATION:
+		{
+			sscanf(buf, "%10d\n", &x);
+			value.intval = x;
+			psy_do_property(battery->pdata->charger_name, set,
+				POWER_SUPPLY_EXT_PROP_FACTORY_VOLTAGE_REGULATION, value);
+
+			value.intval =
+				SEC_FUELGAUGE_CAPACITY_TYPE_RESET;
+			psy_do_property(battery->pdata->fuelgauge_name, set,
+					POWER_SUPPLY_PROP_CAPACITY, value);
+			dev_info(battery->dev,"do reset SOC\n");
+			/* update battery info */
+			sec_bat_get_battery_info(battery);
+		}
+		ret = count;
+		break;
+	case VOLT_SLOPE:
+		break;
+	case FACTORY_MODE_DISABLE:
+		if (sscanf(buf, "%10d\n", &x) == 1) {
+			value.intval = x;
+			psy_do_property(battery->pdata->charger_name, set,
+				POWER_SUPPLY_EXT_PROP_DISABLE_FACTORY_MODE, value);
 			ret = count;
 		}
 		break;

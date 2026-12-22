@@ -219,6 +219,7 @@ obj-$(CONFIG_SENSORS_TCS3407)	+= optics/
 
 # Motor
 obj-y                           += motor/
+obj-y                           += vibrator/
 
 # streamline
 ifeq ($(CONFIG_GATOR), y)

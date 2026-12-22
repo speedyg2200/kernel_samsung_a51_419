@@ -2048,6 +2048,13 @@ config CIRRUS_CAL_TEST
 	  TODO: Describe config fully.
 
 
+config MFD_SM5713
+	bool "Siliconmitus SM5713 IFPM Support"
+	depends on I2C=y
+	select MFD_CORE
+	help
+	  Say yes here to support Siliconmitus SM5713.
+
 config CIRRUS_PWR_TEST
 	bool "KUnit test for cirrus_pwr_test"
 	depends on KUNIT

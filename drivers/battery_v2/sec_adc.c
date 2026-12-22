@@ -258,20 +258,19 @@ bool sec_bat_get_value_by_adc(
 				enum sec_battery_temp_check check_type)
 {
 	int temp = 0;
-	int temp_adc;
+	int temp_adc = 0;
 	int low = 0;
 	int high = 0;
 	int mid = 0;
 	const sec_bat_adc_table_data_t *temp_adc_table = {0 , };
 	unsigned int temp_adc_table_size = 0;
 
-	temp_adc = sec_bat_get_adc_data(battery, channel, battery->pdata->adc_check_count);
-	if (temp_adc < 0) {
-		if (check_type == SEC_BATTERY_TEMP_CHECK_FAKE)
-			goto temp_by_adc_goto;
+	if (check_type == SEC_BATTERY_TEMP_CHECK_FAKE)
+		goto temp_by_adc_goto;
 
+	temp_adc = sec_bat_get_adc_data(battery, channel, battery->pdata->adc_check_count);
+	if (temp_adc < 0)
 		return false;
-	}
 
 	switch (channel) {
 	case SEC_BAT_ADC_CHANNEL_TEMP:
@@ -437,66 +436,11 @@ bool sec_bat_check_vf_adc(struct sec_battery_info *battery)
 		(battery->check_adc_value >= battery->pdata->check_adc_min)) {
 		return true;
 	} else {
-		dev_info(battery->dev, "%s: adc (%d)\n", __func__, battery->check_adc_value);
+		dev_info(battery->dev, "%s: VF_ADC(%d) is out of range(min:%d, max:%d)\n",
+			__func__, battery->check_adc_value, battery->pdata->check_adc_min, battery->pdata->check_adc_max);
 		return false;
 	}
 }
-
-#if defined(CONFIG_DIRECT_CHARGING)
-int sec_bat_get_direct_chg_temp_adc(struct sec_battery_info *battery,
-			int adc_data, int count)
-{
-	int temp = 0;
-	int temp_adc;
-	int low = 0;
-	int high = 0;
-	int mid = 0;
-	const sec_bat_adc_table_data_t *temp_adc_table = {0 , };
-	unsigned int temp_adc_table_size = 0;
-
-	temp_adc = adc_data;
-	if (temp_adc < 0)
-		return 0;
-
-	temp_adc_table = battery->pdata->dchg_temp_adc_table;
-	temp_adc_table_size =
-		battery->pdata->dchg_temp_adc_table_size;
-	battery->dchg_temp_adc = temp_adc;
-
-	if (temp_adc_table[0].adc >= temp_adc) {
-			temp = temp_adc_table[0].data;
-			goto direct_chg_temp_goto;
-	} else if (temp_adc_table[temp_adc_table_size-1].adc <= temp_adc) {
-		temp = temp_adc_table[temp_adc_table_size-1].data;
-		goto direct_chg_temp_goto;
-	}
-	
-	high = temp_adc_table_size - 1;
-	while (low <= high) {
-		mid = (low + high) / 2;
-		if (temp_adc_table[mid].adc > temp_adc)
-			high = mid - 1;
-		else if (temp_adc_table[mid].adc < temp_adc)
-			low = mid + 1;
-		else {
-			temp = temp_adc_table[mid].data;
-			goto direct_chg_temp_goto;
-		}
-	}
-
-	temp = temp_adc_table[high].data;
-	temp += ((temp_adc_table[low].data - temp_adc_table[high].data) *
-		 (temp_adc - temp_adc_table[high].adc)) /
-		(temp_adc_table[low].adc - temp_adc_table[high].adc);
-
-direct_chg_temp_goto:
-	dev_info(battery->dev,
-			"%s: temp(%d), direct-chg-temp-ADC(%d)\n",
-			__func__, temp, temp_adc);
-
-	return temp;
-}
-#endif
 
 void adc_init(struct platform_device *pdev, struct sec_battery_info *battery)
 {

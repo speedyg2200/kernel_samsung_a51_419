@@ -13,9 +13,9 @@
 #include <linux/gpio.h>
 
 /* switch device header */
-#ifdef CONFIG_ANDROID_SWITCH
-#include "../staging/android/switch/switch.h"
-#endif /* CONFIG_ANDROID_SWITCH */
+#ifdef CONFIG_SWITCH
+#include <linux/switch.h>
+#endif /* CONFIG_SWITCH */
 
 #if defined(CONFIG_USE_SAFEOUT)
 #include <linux/regulator/consumer.h>
@@ -49,11 +49,11 @@
 #endif /* CONFIG_MUIC_NOTIFIER */
 
 #if defined(CONFIG_MUIC_SUPPORT_CCIC) && defined(CONFIG_CCIC_NOTIFIER)
-#include <linux/usb/typec/common/pdic_notifier.h>
+#include <linux/usb/typec/pdic_notifier.h>
 #endif
 
-#ifdef CONFIG_ANDROID_SWITCH
-static struct switch_dev switch_dock = {
+#ifdef CONFIG_SWITCH
+struct switch_dev switch_dock = {
 	.name = "dock",
 };
 
@@ -66,7 +66,7 @@ struct switch_dev switch_attached_muic_cable = {
 	.name = "attached_muic_cable", /* sys/class/switch/attached_muic_cable/state */
 };
 #endif
-#endif /* CONFIG_ANDROID_SWITCH */
+#endif /* CONFIG_SWITCH */
 
 #if defined(CONFIG_MUIC_NOTIFIER)
 static struct notifier_block dock_notifier_block;
@@ -75,7 +75,7 @@ static struct notifier_block cable_data_notifier_block;
 void muic_send_dock_intent(int type)
 {
 	pr_info("%s: MUIC dock type(%d)\n", __func__, type);
-#ifdef CONFIG_ANDROID_SWITCH
+#ifdef CONFIG_SWITCH
 	switch_set_state(&switch_dock, type);
 #endif
 }
@@ -84,13 +84,13 @@ void muic_send_dock_intent(int type)
 void muic_send_attached_muic_cable_intent(int type)
 {
 	pr_info("%s: MUIC attached_muic_cable type(%d)\n", __func__, type);
-#ifdef CONFIG_ANDROID_SWITCH
+#ifdef CONFIG_SWITCH
 	switch_set_state(&switch_attached_muic_cable, type);
 #endif
 }
 #endif
 
-static int muic_dock_attach_notify(int type, const char *name)
+int muic_dock_attach_notify(int type, const char *name)
 {
 	pr_info("%s: %s\n", __func__, name);
 	muic_send_dock_intent(type);
@@ -98,7 +98,7 @@ static int muic_dock_attach_notify(int type, const char *name)
 	return NOTIFY_OK;
 }
 
-static int muic_dock_detach_notify(void)
+int muic_dock_detach_notify(void)
 {
 	pr_info("%s\n", __func__);
 	muic_send_dock_intent(MUIC_DOCK_DETACHED);
@@ -106,7 +106,7 @@ static int muic_dock_detach_notify(void)
 	return NOTIFY_OK;
 }
 
-static int muic_handle_dock_notification(struct notifier_block *nb,
+int muic_handle_dock_notification(struct notifier_block *nb,
 			unsigned long action, void *data)
 {
 #if defined(CONFIG_CCIC_NOTIFIER) && defined(CONFIG_MUIC_SUPPORT_CCIC)
@@ -193,7 +193,7 @@ static int muic_handle_dock_notification(struct notifier_block *nb,
 	return NOTIFY_DONE;
 }
 
-static int muic_handle_cable_data_notification(struct notifier_block *nb,
+int muic_handle_cable_data_notification(struct notifier_block *nb,
 			unsigned long action, void *data)
 {
 #if defined(CONFIG_CCIC_NOTIFIER) && defined(CONFIG_MUIC_SUPPORT_CCIC)
@@ -231,7 +231,7 @@ static int muic_handle_cable_data_notification(struct notifier_block *nb,
 	}
 
 	pr_info("%s: MUIC uart type(%d)\n", __func__, jig_state);
-#ifdef CONFIG_ANDROID_SWITCH
+#ifdef CONFIG_SWITCH
 	switch_set_state(&switch_uart3, jig_state);
 #endif
 	return NOTIFY_DONE;
@@ -297,9 +297,9 @@ err:
 }
 #endif /* CONFIG_USE_SAFEOUT */
 
-static void muic_init_switch_dev_cb(void)
+void muic_init_switch_dev_cb(void)
 {
-#ifdef CONFIG_ANDROID_SWITCH
+#ifdef CONFIG_SWITCH
 	int ret;
 
 	/* for DockObserver */
@@ -327,7 +327,7 @@ static void muic_init_switch_dev_cb(void)
 		return;
 	}
 #endif
-#endif /* CONFIG_ANDROID_SWITCH */
+#endif /* CONFIG_SWITCH */
 
 #if defined(CONFIG_MUIC_NOTIFIER)
 	muic_notifier_register(&dock_notifier_block,
@@ -339,9 +339,9 @@ static void muic_init_switch_dev_cb(void)
 	pr_info("%s: done\n", __func__);
 }
 
-static void muic_cleanup_switch_dev_cb(void)
+void muic_cleanup_switch_dev_cb(void)
 {
-#ifdef CONFIG_ANDROID_SWITCH
+#ifdef CONFIG_SWITCH
 #ifdef CONFIG_SEC_FACTORY
 	/* for cable type event */
 	switch_dev_unregister(&switch_attached_muic_cable);
@@ -350,7 +350,7 @@ static void muic_cleanup_switch_dev_cb(void)
 	switch_dev_unregister(&switch_uart3);
 	/* for DockObserver */
 	switch_dev_unregister(&switch_dock);
-#endif /* CONFIG_ANDROID_SWITCH */
+#endif /* CONFIG_SWITCH */
 #if defined(CONFIG_MUIC_NOTIFIER)
 	muic_notifier_unregister(&dock_notifier_block);
 	muic_notifier_unregister(&cable_data_notifier_block);
@@ -359,8 +359,6 @@ static void muic_cleanup_switch_dev_cb(void)
 	pr_info("%s: done\n", __func__);
 }
 
-extern struct muic_platform_data muic_pdata;
-
 /* func : set_switch_sel
  * switch_sel value get from bootloader comand line
  * switch_sel data consist 8 bits (xxxxyyyyzzzz)
@@ -368,7 +366,7 @@ extern struct muic_platform_data muic_pdata;
  * next 4bits(yyyy) mean if pmic version info
  * next 4bits(xxxx) mean afc disable info
  */
-static int set_switch_sel(char *str)
+int set_switch_sel(char *str)
 {
 	get_option(&str, &muic_pdata.switch_sel);
 	muic_pdata.switch_sel = (muic_pdata.switch_sel) & 0xfff;
@@ -389,7 +387,7 @@ int get_switch_sel(void)
  *   0x30 : Enabled
  */
 static int afc_mode = 0;
-static int __init set_afc_mode(char *str)
+int __init set_afc_mode(char *str)
 {
 	int mode;
 	get_option(&str, &mode);
@@ -413,7 +411,7 @@ static int __ccic_info;
  *              no ccic Noti. registration is needed
  *              even though a ccic chip is present.
  */
-static int set_ccic_info(char *str)
+int set_ccic_info(char *str)
 {
 	get_option(&str, &__ccic_info);
 
@@ -448,7 +446,7 @@ bool is_muic_usb_path_cp_usb(void)
 	return false;
 }
 
-static int muic_init_gpio_cb(int switch_sel)
+int muic_init_gpio_cb(void *data, int switch_sel)
 {
 	struct muic_platform_data *pdata = &muic_pdata;
 	const char *usb_mode;
@@ -501,25 +499,16 @@ int muic_afc_set_voltage(int voltage)
 	return -ENODEV;
 }
 
-int muic_hv_charger_disable(bool en)
+int muic_afc_get_voltage(void)
+
 {
 	struct muic_platform_data *pdata = &muic_pdata;
-#if defined(CONFIG_USE_SECOND_MUIC)
-	struct muic_platform_data *pdata2 = &muic_pdata2;
-#endif
-	int ret = -ENODEV;
 
-	pr_info("%s %sable\n", __func__, en ? "en" : "dis");
+	if (pdata && pdata->muic_afc_get_voltage_cb)
+		return pdata->muic_afc_get_voltage_cb();
 
-#if defined(CONFIG_USE_SECOND_MUIC)
-	if (pdata2->muic_hv_charger_disable_cb)
-		ret = pdata2->muic_hv_charger_disable_cb(en);
-#endif
-
-	if (pdata && pdata->muic_hv_charger_disable_cb)
-		ret = pdata->muic_hv_charger_disable_cb(en);
-
-	return  ret;
+	pr_err("%s: cannot supported\n", __func__);
+	return -ENODEV;
 }
 
 int muic_hv_charger_init(void)

@@ -72,4 +72,6 @@ obj-$(CONFIG_SND_SOC_SAMSUNG_TM2_WM5110) += snd-soc-tm2-wm5110.o
 obj-$(CONFIG_SND_SOC_SAMSUNG_EXYNOS9820_MADERA) += exynos9820_madera.o
 obj-$(CONFIG_SND_SOC_SAMSUNG_EXYNOS9830_MADERA) += exynos9830_madera.o
 obj-$(CONFIG_SND_SOC_SAMSUNG_PICASSO_PRINCE) += picasso_prince.o bigdata_cirrus_sysfs_cb.o
+snd-soc-vogue-rt5665-objs := vogue-rt5665.o jack_rt5665_sysfs_cb.o
+obj-$(CONFIG_SND_SOC_SAMSUNG_VOGUE_RT5665) += snd-soc-vogue-rt5665.o
 obj-$(CONFIG_SND_SOC_SAMSUNG_AUDIO) += snd-soc-sec-audio.o

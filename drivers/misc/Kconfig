@@ -534,6 +534,10 @@ config UID_SYS_STATS_DEBUG
 	help
 	  Per TASK based io statistics exported to /proc/uid_io
 
+config RT_REGMAP
+	bool "Richtek Regmap"
+	default n
+
 config DEV_RIL_BRIDGE
 	bool "Support a bridge between device and RIL"
 	default n
@@ -554,4 +558,5 @@ source "drivers/misc/ocxl/Kconfig"
 source "drivers/misc/cardreader/Kconfig"
 source "drivers/misc/tzdev/Kconfig"
 source "drivers/misc/tui/Kconfig"
+source "drivers/misc/samsung/Kconfig"
 endmenu
